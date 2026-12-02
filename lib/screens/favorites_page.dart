@@ -228,13 +228,23 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      shop.name,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            shop.name,
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (shop.isVerified) ...[
+                          const SizedBox(width: 4),
+                          const Icon(Icons.verified, size: 14, color: AppTheme.primary),
+                        ],
+                      ],
                     ),
                     if (shop.categories.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -440,16 +450,32 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    product.sellingPrice > 0
-                        ? '\u20B9${product.sellingPrice.toStringAsFixed(0)}'
-                        : (product.mrp != null && product.mrp! > 0)
-                            ? '\u20B9${product.mrp!.toStringAsFixed(0)}'
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        product.displayPrice > 0
+                            ? '₹${product.displayPrice.toStringAsFixed(product.displayPrice.truncateToDouble() == product.displayPrice ? 0 : 2)}'
                             : 'Price N/A',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppTheme.primaryBlue,
-                      fontWeight: FontWeight.w800,
-                    ),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: AppTheme.primaryBlue,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (product.strikethroughPrice != null && product.strikethroughPrice! > product.displayPrice) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          '₹${product.strikethroughPrice!.toStringAsFixed(product.strikethroughPrice!.truncateToDouble() == product.strikethroughPrice ? 0 : 2)}',
+                          style: const TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 11,
+                            color: AppTheme.textTertiary,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),

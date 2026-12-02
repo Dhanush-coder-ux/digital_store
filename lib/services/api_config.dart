@@ -7,7 +7,7 @@
 class ApiConfig {
 //   static String get baseIp => '192.168.68.104';
 
-//   static String get gatewayBase => 'https://7464-106-51-169-8.ngrok-free.app/api';
+//   static String get gatewayBase => 'https://0a90-106-51-171-102.ngrok-free.app/api';
   static String get gatewayBase => 'https://dev.gateway.inventq.in/api';
 //   static String get gatewayBase => 'https://gateway.inventq.in/api';
   static String get baseIp => Uri.tryParse(gatewayBase)?.host ?? '';

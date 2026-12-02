@@ -69,7 +69,7 @@ class OrderService {
       'additional_infos': {
         'cancelled_by_source': 'DIGITAL_STORE',
         'cancelled_by': 'Customer',
-        'cancelled_by_label': 'Cancelled by Customer',
+        'cancelled_by_label': 'Cancelled by you',
       },
     };
     try {

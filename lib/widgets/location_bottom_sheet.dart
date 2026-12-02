@@ -60,19 +60,40 @@ class _LocationBottomSheetState extends State<LocationBottomSheet> {
   // Search via Nominatim
   // ─────────────────────────────────────────────────────────────────
   Future<void> _searchAddress(String query) async {
-    if (query.trim().length < 3) {
+    final cleanQuery = query.trim();
+    if (cleanQuery.length < 3) {
       setState(() => _suggestions = []);
       return;
     }
     setState(() { _isSearching = true; _suggestions = []; });
     try {
-      final url = Uri.parse(
+      // 1. Prioritize India addresses
+      final inUrl = Uri.parse(
         'https://nominatim.openstreetmap.org/search'
-        '?q=${Uri.encodeComponent(query)}&format=json&addressdetails=1&limit=5',
+        '?q=${Uri.encodeComponent(cleanQuery)}&format=json&addressdetails=1&countrycodes=in&limit=8',
       );
-      final resp = await http.get(url, headers: {'User-Agent': 'digital_app'});
-      if (resp.statusCode == 200 && mounted) {
-        setState(() => _suggestions = json.decode(resp.body));
+      final inResp = await http.get(inUrl, headers: {'User-Agent': 'ShopiQ_App/1.0'});
+      List data = [];
+      if (inResp.statusCode == 200) {
+        final decoded = json.decode(inResp.body);
+        if (decoded is List) data = decoded;
+      }
+
+      // 2. Fallback to worldwide search if no local results
+      if (data.isEmpty) {
+        final gUrl = Uri.parse(
+          'https://nominatim.openstreetmap.org/search'
+          '?q=${Uri.encodeComponent(cleanQuery)}&format=json&addressdetails=1&limit=8',
+        );
+        final gResp = await http.get(gUrl, headers: {'User-Agent': 'ShopiQ_App/1.0'});
+        if (gResp.statusCode == 200) {
+          final decoded = json.decode(gResp.body);
+          if (decoded is List) data = decoded;
+        }
+      }
+
+      if (mounted) {
+        setState(() => _suggestions = data);
       }
     } catch (_) {
       // Silently ignore network errors; show no suggestions
@@ -124,7 +145,7 @@ class _LocationBottomSheetState extends State<LocationBottomSheet> {
       final resp = await http.get(url, headers: {'User-Agent': 'digital_app'});
       if (resp.statusCode == 200 && mounted) {
         final data = json.decode(resp.body) as Map<String, dynamic>;
-        _confirmFromNominatim(data, lat: lat, lon: lon);
+        _confirmFromNominatim(data, lat: lat, lon: lon, isManual: false);
       }
     } catch (_) {
       // Show fallback with coordinates
@@ -145,7 +166,7 @@ class _LocationBottomSheetState extends State<LocationBottomSheet> {
   // ─────────────────────────────────────────────────────────────────
   // Build address from Nominatim result
   // ─────────────────────────────────────────────────────────────────
-  void _confirmFromNominatim(Map<String, dynamic> item, {double? lat, double? lon}) {
+  void _confirmFromNominatim(Map<String, dynamic> item, {double? lat, double? lon, bool isManual = true}) {
     final latVal = lat ?? double.tryParse(item['lat']?.toString() ?? '') ?? 0;
     final lonVal = lon ?? double.tryParse(item['lon']?.toString() ?? '') ?? 0;
 
@@ -166,6 +187,7 @@ class _LocationBottomSheetState extends State<LocationBottomSheet> {
       pincode: pincode,
       lat: latVal,
       lon: lonVal,
+      isManual: isManual,
     );
   }
 
@@ -176,7 +198,8 @@ class _LocationBottomSheetState extends State<LocationBottomSheet> {
     required String pincode,
     required double lat,
     required double lon,
-  }) {
+    bool isManual = true,
+  }) async {
     final address = AddressModel(
       fullAddress: fullAddress,
       city: city,
@@ -188,27 +211,30 @@ class _LocationBottomSheetState extends State<LocationBottomSheet> {
     );
 
     final locProvider = context.read<LocationProvider>();
-    locProvider.selectAddressModel(address);
+    await locProvider.selectAddressModel(address, isManual: isManual);
 
     // Refresh shops with new location
-    context.read<ShopProvider>().fetchAllShops(
-      force: true,
-      lat: lat,
-      lng: lon,
-    );
-
-    if (mounted) Navigator.pop(context, address);
+    if (mounted) {
+      context.read<ShopProvider>().fetchAllShops(
+        force: true,
+        lat: lat,
+        lng: lon,
+      );
+      Navigator.pop(context, address);
+    }
   }
 
-  void _selectSavedAddress(AddressModel address) {
+  void _selectSavedAddress(AddressModel address) async {
     final locProvider = context.read<LocationProvider>();
-    locProvider.selectAddressModel(address);
-    context.read<ShopProvider>().fetchAllShops(
-      force: true,
-      lat: address.latitude ?? locProvider.latitude,
-      lng: address.longitude ?? locProvider.longitude,
-    );
-    Navigator.pop(context, address);
+    await locProvider.selectAddressModel(address, isManual: true);
+    if (mounted) {
+      context.read<ShopProvider>().fetchAllShops(
+        force: true,
+        lat: address.latitude ?? locProvider.latitude,
+        lng: address.longitude ?? locProvider.longitude,
+      );
+      Navigator.pop(context, address);
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────

@@ -596,10 +596,11 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         _buildCompactStatusBadge(status),
-                        if (isCancelled && order.cancelledByDisplay != null) ...[
+                        if (isCancelled &&
+                            order.getCancelledByDisplay(shop?.name) != null) ...[
                           const SizedBox(height: 4),
                           Text(
-                            order.cancelledByDisplay!,
+                            order.getCancelledByDisplay(shop?.name)!,
                             style: const TextStyle(
                               fontFamily: 'Outfit',
                               fontSize: 10,

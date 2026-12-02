@@ -14,5 +14,18 @@
         "64:45:24:AB:4A:41:F4:FD:88:91:12:33:50:E6:A3:77:92:5F:E9:B5:79:DD:C6:FA:4E:ED:7C:E2:4F:FE:BB:B5"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.inventq",
+      "sha256_cert_fingerprints": [
+        "25:E1:2C:17:0A:F0:94:00:2F:F5:54:3D:CB:6A:A8:E7:E2:32:48:11:A2:34:33:E7:D7:7E:23:B1:49:0F:9B:61"
+      ]
+    }
   }
 ]

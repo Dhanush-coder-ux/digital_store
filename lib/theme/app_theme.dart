@@ -23,6 +23,10 @@ class AppTheme {
   static const Color information          = Color(0xFF2563EB); // Accessible blue
   static const Color informationBackground= Color(0xFFEFF6FF); // Pale blue background
 
+  // Currency
+  static const String currency            = '₹';
+  static const String currencySymbol      = '₹';
+
   // Compatibility aliases
   static const Color bgPrimary    = background;
   static const Color bgSecondary  = Color(0xFFF7F1E7); // Warm cream

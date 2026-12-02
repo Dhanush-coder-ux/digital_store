@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show WebSocket;
@@ -862,13 +863,71 @@ class LocationProvider with ChangeNotifier {
   bool _isLoading = true;
   bool get isLoading => _isLoading;
 
+  bool _isManualLocation = false;
+  bool get isManualLocation => _isManualLocation;
+
   List<SavedAddress> _savedAddresses = [];
   List<SavedAddress> get savedAddresses => _savedAddresses;
 
   SavedAddress? _selectedAddress;
+  AddressModel? _selectedAddressModel;
+  AddressModel? get selectedAddressModel => _selectedAddressModel;
+
+  double? _latitude;
+  double? get latitude => _latitude;
+
+  double? _longitude;
+  double? get longitude => _longitude;
 
   LocationProvider() {
     _loadSavedAddresses();
+    _loadPersistedLocation();
+  }
+
+  Future<void> _loadPersistedLocation() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final isManual = prefs.getBool('is_manual_location') ?? false;
+      final full = prefs.getString('selected_full_address');
+      final curr = prefs.getString('selected_current_address');
+      final lat = prefs.getDouble('selected_latitude');
+      final lng = prefs.getDouble('selected_longitude');
+
+      if (isManual && full != null && full.isNotEmpty) {
+        _isManualLocation = true;
+        _fullAddressName = full;
+        _currentAddressName = curr ?? (full.contains(',') ? full.split(',').first.trim() : full);
+        if (lat != null && lng != null && lat != 0.0 && lng != 0.0) {
+          _latitude = lat;
+          _longitude = lng;
+        }
+        _isLoading = false;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistSelectedLocation() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_manual_location', _isManualLocation);
+      await prefs.setString('selected_full_address', _fullAddressName);
+      await prefs.setString('selected_current_address', _currentAddressName);
+      if (_latitude != null) await prefs.setDouble('selected_latitude', _latitude!);
+      if (_longitude != null) await prefs.setDouble('selected_longitude', _longitude!);
+    } catch (_) {}
+  }
+
+  Future<void> clearManualLocation() async {
+    _isManualLocation = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('is_manual_location');
+      await prefs.remove('selected_full_address');
+      await prefs.remove('selected_current_address');
+      await prefs.remove('selected_latitude');
+      await prefs.remove('selected_longitude');
+    } catch (_) {}
   }
 
   Future<void> _loadSavedAddresses() async {
@@ -894,14 +953,24 @@ class LocationProvider with ChangeNotifier {
     await prefs.setString('saved_addresses', encoded);
   }
 
-  double? _latitude;
-  double? get latitude => _latitude;
+  Future<AddressModel?> requestLocationAndGeocode({bool force = false}) async {
+    // If user has already chosen a manual delivery location and not forced, retain it!
+    if (_isManualLocation && !force) {
+      _isLoading = false;
+      notifyListeners();
+      return AddressModel(
+        phone: '',
+        fullAddress: _fullAddressName,
+        city: '',
+        pincode: '',
+        state: '',
+        latitude: _latitude,
+        longitude: _longitude,
+      );
+    }
 
-  double? _longitude;
-  double? get longitude => _longitude;
-
-  Future<AddressModel?> requestLocationAndGeocode() async {
     _isLoading = true;
+    _isManualLocation = false;
     notifyListeners();
 
     try {
@@ -934,16 +1003,21 @@ class LocationProvider with ChangeNotifier {
             _currentAddressName = _currentAddressName.substring(0, 25) + '...';
           }
 
+          await clearManualLocation();
+
           return AddressModel(
             phone: '',
             fullAddress: _fullAddressName,
             city: place.locality ?? '',
             pincode: place.postalCode ?? '',
             state: place.administrativeArea ?? '',
+            latitude: _latitude,
+            longitude: _longitude,
           );
         } else {
           _currentAddressName = 'Location found';
           _fullAddressName = 'Location found';
+          await clearManualLocation();
         }
       } else {
         _currentAddressName = 'Location Permission Denied';
@@ -965,15 +1039,54 @@ class LocationProvider with ChangeNotifier {
     String shortAddr = address.address.split(',').first;
     if (shortAddr.length > 15) shortAddr = shortAddr.substring(0, 15) + '...';
     _currentAddressName = '${address.title} • $shortAddr';
+    _isManualLocation = true;
+    _persistSelectedLocation();
     notifyListeners();
   }
 
-  void selectAddressModel(AddressModel address) {
+  Future<void> selectAddressModel(AddressModel address, {bool isManual = true}) async {
+    _selectedAddressModel = address;
     _fullAddressName = address.fullAddress;
-    String shortAddr = address.city.isNotEmpty ? address.city : address.fullAddress.split(',').first;
-    if (shortAddr.length > 15) shortAddr = shortAddr.substring(0, 15) + '...';
-    String title = address.isDefault ? 'Default' : 'Saved';
-    _currentAddressName = '$title • $shortAddr';
+    String shortAddr = address.city.isNotEmpty
+        ? address.city
+        : (address.fullAddress.contains(',') ? address.fullAddress.split(',').first.trim() : address.fullAddress.trim());
+    if (shortAddr.length > 20) shortAddr = shortAddr.substring(0, 20) + '...';
+    
+    if (address.isDefault) {
+      _currentAddressName = 'Default • $shortAddr';
+    } else if (address.addressId != null && address.addressId!.isNotEmpty) {
+      _currentAddressName = 'Saved • $shortAddr';
+    } else {
+      _currentAddressName = shortAddr;
+    }
+
+    _isManualLocation = isManual;
+    _isLoading = false;
+
+    if (address.latitude != null && address.longitude != null && address.latitude != 0.0 && address.longitude != 0.0) {
+      _latitude = address.latitude;
+      _longitude = address.longitude;
+    } else {
+      // Attempt geocoding if lat/lon is missing on the selected address
+      try {
+        final query = Uri.encodeComponent('${address.fullAddress}, ${address.city} ${address.pincode}');
+        final url = Uri.parse('https://nominatim.openstreetmap.org/search?q=$query&format=json&countrycodes=in&limit=1');
+        final resp = await http.get(url, headers: {'User-Agent': 'digital_app'});
+        if (resp.statusCode == 200) {
+          final list = json.decode(resp.body) as List;
+          if (list.isNotEmpty) {
+            _latitude = double.tryParse(list[0]['lat']?.toString() ?? '');
+            _longitude = double.tryParse(list[0]['lon']?.toString() ?? '');
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (isManual) {
+      await _persistSelectedLocation();
+    } else {
+      await clearManualLocation();
+    }
     notifyListeners();
   }
 

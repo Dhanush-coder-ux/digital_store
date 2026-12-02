@@ -19,6 +19,7 @@
 //
 
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -27,6 +28,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../models/product_model.dart';
 import '../models/shop_model.dart';
+import '../models/return_policy_helper.dart';
 import '../models/api_cart_provider.dart';
 import '../models/favorites_api_provider.dart';
 import '../models/review_provider.dart';
@@ -132,16 +134,92 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
       final vp = ApiProduct.getVariantPrice(_selectedVariant!);
       if (vp > 0) return vp;
     }
-    return widget.product.displayPrice;
+    return widget.product.basePrice;
+  }
+
+  double? get _effectiveProductDiscountPercent {
+    if (_selectedVariant != null) {
+      final vd = ApiProduct.getVariantDiscountPercent(_selectedVariant!);
+      if (vd != null && vd > 0) return vd;
+    }
+    return widget.product.discountPercentField ?? widget.product.discountPercent;
+  }
+
+  bool get _effectiveIsAmountDiscount {
+    if (_selectedVariant != null) {
+      final dt = ApiProduct.getVariantDiscountType(_selectedVariant!);
+      final da = ApiProduct.getVariantDiscountAmount(_selectedVariant!);
+      if (dt == 'price' || dt == 'amount') return true;
+      if (da != null && da > 0) {
+        final dp = ApiProduct.getVariantDiscountPercent(_selectedVariant!);
+        if (dp == null || dp == 0) return true;
+      }
+    }
+    return widget.product.isAmountDiscount;
+  }
+
+  double get _effectiveDiscountAmount {
+    if (_selectedVariant != null) {
+      final da = ApiProduct.getVariantDiscountAmount(_selectedVariant!);
+      if (da != null && da > 0) return da;
+    }
+    return widget.product.discountAmount;
+  }
+
+  /// Calculates final payable price, display MRP (strikethrough), and savings
+  /// taking into account product-level discount and shop-level store discount.
+  Map<String, dynamic> _calculateEffectivePricing() {
+    final basePrice = _effectivePrice;
+    final mrp = _effectiveMrp;
+    final isAmount = _effectiveIsAmountDiscount;
+    final prodDiscAmount = _effectiveDiscountAmount;
+    final prodDiscPercent = _effectiveProductDiscountPercent ?? 0.0;
+    final storeDiscPercent = widget.shop.storeDiscountPercent;
+
+    // Product discount reduces the base price (Rule 2 & 3: Discount reduces selling price)
+    final double prodDiscountAmt;
+    if (isAmount && prodDiscAmount > 0) {
+      prodDiscountAmt = math.min(basePrice, prodDiscAmount);
+    } else if (prodDiscPercent > 0) {
+      prodDiscountAmt = basePrice * (prodDiscPercent / 100.0);
+    } else {
+      prodDiscountAmt = 0.0;
+    }
+    final afterProdPrice = basePrice - prodDiscountAmt;
+
+    // Store discount (if any) reduces further
+    final storeDiscountAmt = storeDiscPercent > 0 ? (afterProdPrice * (storeDiscPercent / 100.0)) : 0.0;
+    final finalPrice = math.max(0.0, afterProdPrice - storeDiscountAmt);
+
+    // Strikethrough price (original price or MRP if MRP > basePrice)
+    final double? strikethroughPrice = (mrp != null && mrp > finalPrice)
+        ? mrp
+        : ((prodDiscountAmt > 0 || storeDiscPercent > 0) && basePrice > finalPrice ? basePrice : null);
+
+    final bool hasDiscount = strikethroughPrice != null && strikethroughPrice > finalPrice;
+    final double savedAmt = hasDiscount ? (strikethroughPrice - finalPrice) : 0.0;
+    final int savedPercent = hasDiscount && strikethroughPrice > 0
+        ? (((strikethroughPrice - finalPrice) / strikethroughPrice) * 100).round()
+        : 0;
+
+    return {
+      'basePrice': basePrice,
+      'finalPrice': finalPrice,
+      'strikethroughPrice': strikethroughPrice,
+      'hasDiscount': hasDiscount,
+      'savedAmount': savedAmt,
+      'discountPercent': savedPercent,
+      'isAmountDiscount': isAmount,
+      'prodDiscountAmount': prodDiscountAmt,
+      'prodDiscountPercent': prodDiscPercent,
+      'storeDiscountPercent': storeDiscPercent,
+    };
   }
 
   double? get _effectiveMrp {
     if (_selectedVariant != null) {
-      final vPricing = _selectedVariant!['pricing_infos'] is Map ? _selectedVariant!['pricing_infos'] as Map : {};
-      if (vPricing['mrp'] != null) {
-        final vm = double.tryParse(vPricing['mrp'].toString());
-        if (vm != null && vm > 0) return vm;
-      }
+      final vm = ApiProduct.getVariantMrp(_selectedVariant!);
+      if (vm != null && vm > 0) return vm;
     }
     return widget.product.mrp;
   }
@@ -315,16 +393,12 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                           const SizedBox(height: 16),
                           _buildVariantSelector(product),
                         ],
-                        const SizedBox(height: 16),
-                        _buildFulfillmentCard(),
                         if (product.description != null && product.description!.trim().isNotEmpty) ...[
                           const SizedBox(height: 16),
                           _buildDescriptionCard(product.description!.trim()),
                         ],
-                        if (product.returnPolicy != null && product.returnPolicy.toString().trim().isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          _buildReturnPolicyCard(product),
-                        ],
+                        const SizedBox(height: 16),
+                        _buildReturnPolicyCard(product),
                         _buildSpecificationsCard(product),
                       ],
                     ),
@@ -594,10 +668,16 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
   // ═══════════════════════════════════════════════════════════════════
 
   Widget _buildProductIdentity(ApiProduct product) {
-    final price = _effectivePrice;
-    final mrp = _effectiveMrp;
-    final hasDiscount = mrp != null && mrp > price;
-    final discountPercent = hasDiscount ? (((mrp - price) / mrp) * 100).round() : 0;
+    final pricing = _calculateEffectivePricing();
+    final effectivePrice = pricing['finalPrice'] as double;
+    final displayMrp = pricing['strikethroughPrice'] as double?;
+    final hasDiscount = pricing['hasDiscount'] as bool;
+    final savedAmount = pricing['savedAmount'] as double;
+    final discountPercent = pricing['discountPercent'] as int;
+    final isAmountDiscount = pricing['isAmountDiscount'] as bool? ?? false;
+    final prodDiscountAmount = pricing['prodDiscountAmount'] as double? ?? 0.0;
+    final storeDiscount = pricing['storeDiscountPercent'] as double;
+    final prodDiscount = pricing['prodDiscountPercent'] as double;
     final inStock = _effectiveInStock;
     final stock = _effectiveStock;
 
@@ -612,79 +692,33 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Category & Rating Row (only when available)
-          Consumer<ReviewProvider>(
-            builder: (context, reviews, _) {
-              final rating = reviews.averageRatingForShop(widget.shop.id);
-              final count = reviews.reviewCountForShop(widget.shop.id);
-              final hasRating = count > 0 && rating > 0;
-              final hasCategory = product.category != null && product.category!.trim().isNotEmpty;
-
-              if (!hasRating && !hasCategory) return const SizedBox.shrink();
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  children: [
-                    if (hasCategory)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppTheme.bgSecondary,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppTheme.veryLightGray),
-                        ),
-                        child: Text(
-                          product.category!.toUpperCase(),
-                          style: const TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.textSecondary,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
+          // Category Tag (only when available)
+          if (product.category != null && product.category!.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgSecondary,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: AppTheme.veryLightGray),
+                    ),
+                    child: Text(
+                      product.category!.toUpperCase(),
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textSecondary,
+                        letterSpacing: 0.6,
                       ),
-                    if (hasCategory && hasRating) const SizedBox(width: 8),
-                    if (hasRating)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFFBEB),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFFDE68A)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(LucideIcons.star, size: 14, color: Color(0xFFF59E0B)),
-                            const SizedBox(width: 3),
-                            Text(
-                              rating.toStringAsFixed(1),
-                              style: const TextStyle(
-                                fontFamily: 'Outfit',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF92400E),
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              '($count)',
-                              style: const TextStyle(
-                                fontFamily: 'Outfit',
-                                fontSize: 10,
-                                color: Color(0xFF92400E),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
           // Product Name
           Text(
@@ -727,12 +761,46 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (widget.shop.isVerified) ...[
+                    const SizedBox(width: 4),
+                    const Icon(Icons.verified, size: 13, color: AppTheme.primary),
+                  ],
                   const SizedBox(width: 6),
                   const Icon(LucideIcons.chevronRight, size: 14, color: AppTheme.textSecondary),
                 ],
               ),
             ),
           ),
+          if (widget.shop.isVacationMode) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.palmtree, size: 16, color: Color(0xFFD97706)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.shop.vacationMessage?.isNotEmpty == true
+                          ? widget.shop.vacationMessage!
+                          : 'Store is temporarily on vacation. Orders are currently paused.',
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           const SizedBox(height: 16),
           const Divider(height: 1, color: AppTheme.veryLightGray),
@@ -752,7 +820,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        '₹${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)}',
+                        '₹${effectivePrice.toStringAsFixed(effectivePrice.truncateToDouble() == effectivePrice ? 0 : 2)}',
                         style: const TextStyle(
                           fontFamily: 'Outfit',
                           fontSize: 26,
@@ -774,12 +842,15 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                       ],
                     ],
                   ),
-                  if (hasDiscount) ...[
-                    const SizedBox(height: 3),
-                    Row(
+                  if (hasDiscount && displayMrp != null) ...[
+                    const SizedBox(height: 5),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
                         Text(
-                          '₹${mrp.toStringAsFixed(0)}',
+                          '₹${displayMrp.toStringAsFixed(displayMrp.truncateToDouble() == displayMrp ? 0 : 2)}',
                           style: const TextStyle(
                             fontFamily: 'Outfit',
                             fontSize: 13,
@@ -787,23 +858,50 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                             decoration: TextDecoration.lineThrough,
                           ),
                         ),
-                        const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppTheme.successBg,
-                            borderRadius: BorderRadius.circular(4),
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFF86EFAC)),
                           ),
-                          child: Text(
-                            '$discountPercent% OFF',
-                            style: const TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.successGreen,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(LucideIcons.tag, size: 12, color: Color(0xFF15803D)),
+                              const SizedBox(width: 4),
+                              Text(
+                                isAmountDiscount && prodDiscountAmount > 0
+                                    ? 'You Save ₹${savedAmount.toStringAsFixed(savedAmount.truncateToDouble() == savedAmount ? 0 : 2)} (₹${prodDiscountAmount.toStringAsFixed(prodDiscountAmount.truncateToDouble() == prodDiscountAmount ? 0 : 2)} OFF)'
+                                    : 'You Save ₹${savedAmount.toStringAsFixed(savedAmount.truncateToDouble() == savedAmount ? 0 : 2)} ($discountPercent% OFF)',
+                                style: const TextStyle(
+                                  fontFamily: 'Outfit',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                        if (storeDiscount > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFFDE68A)),
+                            ),
+                            child: Text(
+                              'Store Offer: ${storeDiscount.toStringAsFixed(0)}% OFF',
+                              style: const TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -1070,6 +1168,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
 
   Widget _buildDescriptionCard(String description) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppTheme.white,
@@ -1135,23 +1234,22 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
   }
 
   // ═══════════════════════════════════════════════════════════════════
-  // 6. RETURN POLICY
+  // 6. RETURN & REFUND POLICY
   // ═══════════════════════════════════════════════════════════════════
 
   Widget _buildReturnPolicyCard(ApiProduct product) {
-    Map<String, dynamic>? policyData;
-    try {
-      final raw = product.returnPolicy;
-      if (raw is Map) {
-        policyData = Map<String, dynamic>.from(raw);
-      } else if (raw is String) {
-        final parsed = json.decode(raw);
-        if (parsed is Map) policyData = Map<String, dynamic>.from(parsed);
-      }
-    } catch (_) {}
+    final policy = ReturnPolicyInfo.resolve(product: product, shop: widget.shop);
 
-    final title = policyData?['title']?.toString() ?? 'Return & Replacement Policy';
-    final details = policyData?['details']?.toString() ?? product.returnPolicy.toString();
+    final isNonReturnable = !policy.isReturnable;
+    final iconColor = isNonReturnable
+        ? const Color(0xFFE11D48)
+        : (policy.isExchangeOnly ? const Color(0xFFD97706) : AppTheme.primaryBlue);
+    final iconBgColor = isNonReturnable
+        ? const Color(0xFFFFE4E6)
+        : (policy.isExchangeOnly ? const Color(0xFFFEF3C7) : AppTheme.skyBlue);
+    final cardIcon = isNonReturnable
+        ? LucideIcons.shieldAlert
+        : (policy.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);
 
     return Container(
       decoration: BoxDecoration(
@@ -1165,28 +1263,73 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
         child: ExpansionTile(
           initiallyExpanded: false,
           tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-          iconColor: AppTheme.primaryBlue,
+          iconColor: iconColor,
           collapsedIconColor: AppTheme.textSecondary,
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: AppTheme.skyBlue,
+                  color: iconBgColor,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(LucideIcons.rotateCcw, size: 16, color: AppTheme.primaryBlue),
+                child: Icon(cardIcon, size: 16, color: iconColor),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            policy.title,
+                            style: const TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (policy.isOverridden) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'Special Item Rule',
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (policy.subtitle != null && policy.subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        policy.subtitle!,
+                        style: const TextStyle(
+                          fontFamily: 'Outfit',
+                          fontSize: 11.5,
+                          color: AppTheme.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -1194,14 +1337,67 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-              child: Text(
-                details,
-                style: const TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 13,
-                  color: AppTheme.textSecondary,
-                  height: 1.5,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        isNonReturnable ? LucideIcons.ban : LucideIcons.rotateCcw,
+                        size: 15,
+                        color: isNonReturnable ? const Color(0xFFE11D48) : AppTheme.textSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          policy.details,
+                          style: const TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 13,
+                            color: AppTheme.textSecondary,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isNonReturnable ? const Color(0xFFFFF1F2) : AppTheme.bgSecondary,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isNonReturnable ? const Color(0xFFFECDD3) : AppTheme.veryLightGray,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          isNonReturnable ? LucideIcons.info : LucideIcons.badgeCheck,
+                          size: 16,
+                          color: isNonReturnable ? const Color(0xFFE11D48) : AppTheme.primaryBlue,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            policy.refundText,
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12.5,
+                              color: isNonReturnable ? const Color(0xFF9F1239) : AppTheme.textPrimary,
+                              height: 1.45,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -1216,6 +1412,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
 
   Widget _buildSpecificationsCard(ApiProduct product) {
     final specs = <MapEntry<String, String>>[];
+    final seenKeys = <String>{};
 
     // System/internal response keys to never display in the customer-facing card
     const ignoredSubstrings = [
@@ -1256,37 +1453,100 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
       'categoryid',
       'userid',
       'uiid',
+      'uuid',
       'name',
       'title',
       'description',
       'typeinfos',
       'additionalinfos',
       'customfields',
+      'values',
+      'value',
+      'fields',
+      'field',
+      'custom_fields',
+      'additional_fields',
+      'additionalfields',
+      'field_values',
+      'fieldvalues',
+      'field_id',
+      'fieldid',
+      'field_ids',
+      'fieldids',
+      'key',
+      'keys',
+      'additionaldetails',
     };
+
+    final uuidRegex = RegExp(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}');
+
+    // Product-specific additional details (from Digital Store)
+    final dynamic addDetails = product.additionalInfos?['additional_details'] ??
+        (product.customFields != null ? product.customFields!['additional_details'] : null);
+    if (addDetails != null) {
+      if (addDetails is List) {
+        for (final item in addDetails) {
+          if (item is Map) {
+            final title = (item['title'] ?? item['name'] ?? item['key'] ?? '').toString().trim();
+            final content = (item['content'] ?? item['value'] ?? '').toString().trim();
+            if (title.isNotEmpty && content.isNotEmpty) {
+              specs.add(MapEntry(title, content));
+              seenKeys.add(title.toLowerCase());
+              seenKeys.add(title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), ''));
+            }
+          }
+        }
+      } else if (addDetails is Map) {
+        for (final entry in addDetails.entries) {
+          final title = entry.key.toString().trim();
+          final content = entry.value.toString().trim();
+          if (title.isNotEmpty && content.isNotEmpty) {
+            specs.add(MapEntry(title, content));
+            seenKeys.add(title.toLowerCase());
+            seenKeys.add(title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), ''));
+          }
+        }
+      }
+    }
 
     if (product.customFields != null) {
       for (final entry in product.customFields!.entries) {
-        final rawKey = entry.key;
-        final cleanKey = rawKey.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+        final rawKey = entry.key.trim();
+        if (rawKey.isEmpty) continue;
 
-        // Check if cleanKey matches any exact ignored keys or contains any ignored substrings
+        // 1. Filter out clumsy UUID keys or keys containing UUIDs/long hex IDs
+        if (uuidRegex.hasMatch(rawKey)) continue;
+
+        final cleanKey = rawKey.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+        if (cleanKey.isEmpty) continue;
+        if (RegExp(r'^[0-9a-fA-F]{24,}$').hasMatch(cleanKey)) continue;
+
+        // 2. Filter out raw keys matching exact ignored keys or containing ignored substrings
         if (exactIgnoredKeys.contains(cleanKey) ||
+            exactIgnoredKeys.contains(rawKey.toLowerCase()) ||
             ignoredSubstrings.any((sub) => cleanKey.contains(sub))) {
           continue;
         }
 
-        // Validate value: skip null, empty, boolean, lists, maps, or stringified empty/null/false
+        // 3. Validate value: skip null, empty, boolean, lists, maps, or stringified empty/null/false/JSON objects
         final rawVal = entry.value;
         if (rawVal == null) continue;
         if (rawVal is bool) continue;
-        if (rawVal is List && rawVal.isEmpty) continue;
-        if (rawVal is Map && rawVal.isEmpty) continue;
+        if (rawVal is List || rawVal is Map) continue;
 
         final val = rawVal.toString().trim();
         final lowerVal = val.toLowerCase();
         if (val.isEmpty ||
             val == '[]' ||
             val == '{}' ||
+            val.startsWith('[{') ||
+            val.startsWith('{"') ||
+            val.startsWith('{') ||
+            (val.startsWith('[') && val.endsWith(']')) ||
+            val.contains('field_id') ||
+            val.contains('field_name') ||
+            val.contains('field_value') ||
+            uuidRegex.hasMatch(val) ||
             lowerVal == 'null' ||
             lowerVal == 'none' ||
             lowerVal == 'false' ||
@@ -1296,11 +1556,27 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
           continue;
         }
 
-        final label = rawKey
-            .split(RegExp(r'[_\s]+'))
+        // 4. Format the key nicely as a title
+        final formattedKey = rawKey
+            .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+            .replaceAll(RegExp(r'[_\-]+'), ' ')
+            .trim();
+
+        final label = formattedKey
+            .split(RegExp(r'\s+'))
             .where((w) => w.isNotEmpty)
-            .map((w) => w[0].toUpperCase() + w.substring(1))
+            .map((w) => w[0].toUpperCase() + (w.length > 1 ? w.substring(1).toLowerCase() : ''))
             .join(' ');
+
+        if (label.isEmpty) continue;
+
+        // 5. Ensure fields are deduplicated (case-insensitively on normalized key name)
+        final normalizedKey = label.toLowerCase();
+        if (seenKeys.contains(normalizedKey) || seenKeys.contains(cleanKey)) {
+          continue;
+        }
+        seenKeys.add(normalizedKey);
+        seenKeys.add(cleanKey);
 
         specs.add(MapEntry(label, val));
       }
@@ -1311,6 +1587,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: AppTheme.white,
@@ -1392,6 +1669,9 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
         final inStock = _effectiveInStock;
         final maxStock = product.haveTracking ? _effectiveStock.round() : 999;
         final canIncrement = currentCartQty < maxStock;
+        final pricing = _calculateEffectivePricing();
+        final unitPrice = pricing['finalPrice'] as double;
+        final buttonPrice = (unitPrice * _qty).toStringAsFixed(unitPrice.truncateToDouble() == unitPrice ? 0 : 2);
 
         return Container(
           decoration: BoxDecoration(
@@ -1487,7 +1767,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                       child: SizedBox(
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: (!inStock || isAdding)
+                          onPressed: (!inStock || isAdding || widget.shop.isVacationMode)
                               ? null
                               : () async {
                                   HapticFeedback.mediumImpact();
@@ -1521,7 +1801,9 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: inCart ? AppTheme.successGreen : AppTheme.primaryBlue,
+                            backgroundColor: widget.shop.isVacationMode
+                                ? const Color(0xFF9CA3AF)
+                                : (inCart ? AppTheme.successGreen : AppTheme.primaryBlue),
                             foregroundColor: AppTheme.white,
                             disabledBackgroundColor: AppTheme.bgTertiary,
                             disabledForegroundColor: AppTheme.textTertiary,
@@ -1540,19 +1822,23 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(
-                                      inCart
-                                          ? LucideIcons.check
-                                          : (inStock ? LucideIcons.shoppingBag : LucideIcons.alertCircle),
+                                      widget.shop.isVacationMode
+                                          ? LucideIcons.palmtree
+                                          : (inCart
+                                              ? LucideIcons.check
+                                              : (inStock ? LucideIcons.shoppingBag : LucideIcons.alertCircle)),
                                       size: 17,
                                     ),
                                     const SizedBox(width: 8),
                                     Flexible(
                                       child: Text(
-                                        !inStock
-                                            ? 'Out of Stock'
-                                            : (inCart
-                                                ? 'View Cart'
-                                                : 'Add to Cart • ₹${(_effectivePrice * _qty).toStringAsFixed(0)}'),
+                                        widget.shop.isVacationMode
+                                            ? 'Store on Vacation • Orders Paused'
+                                            : (!inStock
+                                                ? 'Out of Stock'
+                                                : (inCart
+                                                    ? 'View Cart'
+                                                    : 'Add to Cart • ₹$buttonPrice')),
                                         style: const TextStyle(
                                           fontFamily: 'Outfit',
                                           fontSize: 14.5,

@@ -59,6 +59,8 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
 
   List<Map<String, dynamic>> _announcements = [];
   List<ShopDeliveryOption> _deliveryOptions = [];
+  final PageController _announcementsPageController = PageController();
+  int _currentAnnouncementPage = 0;
 
   // ── Design Tokens (Mapped to AppTheme) ──────────────────────────────
   static const Color _bgWarm = AppTheme.bgPrimary;               // 0xFFFFFBF4 Cream page bg
@@ -72,6 +74,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
   static const Color _borderSubtle = AppTheme.veryLightGray;     // 0xFFF4EBE1 Warm subtle border
   static const Color _accentGold = AppTheme.primaryBlue;         // 0xFFE0922F
   static const Color _successGreen = AppTheme.successGreen;       // 0xFF22C55E Emerald green
+  static const Color _errorRed = AppTheme.errorRed;               // 0xFFDC2626 Accessible red
 
   @override
   void initState() {
@@ -87,6 +90,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
 
   @override
   void dispose() {
+    _announcementsPageController.dispose();
     _searchController.dispose();
     _reviewSearchController.dispose();
     _scrollController.dispose();
@@ -272,9 +276,8 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
               slivers: [
                 _buildAppBar(),
                 _buildShopIdentitySection(),
-                _buildTopRatingSummaryBanner(),
+                if (widget.shop.isVacationMode) _buildVacationNoticeBanner(),
                 _buildCompactServiceSummary(),
-                _buildSmartDeliveryInfoSection(),
                 if (_announcements.isNotEmpty) _buildAnnouncementsSection(),
                 _buildProductsHeaderAndFilter(),
                 _buildProductsGrid(),
@@ -440,7 +443,8 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(Icons.verified, size: 16, color: _accent),
+                                if (widget.shop.isVerified)
+                                  const Icon(Icons.verified, size: 16, color: _accent),
                               ],
                             ),
                             const SizedBox(height: 3),
@@ -545,7 +549,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(LucideIcons.star, color: Color(0xFFF59E0B), size: 15),
+                                const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 15),
                                 const SizedBox(width: 4),
                                 Text(
                                   count > 0 ? rating.toStringAsFixed(1) : '0.0',
@@ -600,30 +604,46 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                         ),
                       ],
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFDCFCE7)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.circle, size: 7, color: _successGreen),
-                            SizedBox(width: 4),
-                            Text(
-                              'Open',
-                              style: TextStyle(
-                                fontFamily: 'Outfit',
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: _successGreen,
-                              ),
+                      Builder(builder: (_) {
+                        final bool isShopOpen = widget.shop.isOpen;
+                        final bool isVacation = widget.shop.isVacationMode;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: isShopOpen
+                                ? const Color(0xFFF0FDF4)
+                                : const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isShopOpen
+                                  ? const Color(0xFFDCFCE7)
+                                  : const Color(0xFFFEE2E2),
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.circle,
+                                size: 7,
+                                color: isShopOpen ? _successGreen : _errorRed,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                isVacation
+                                    ? 'Closed'
+                                    : (isShopOpen ? 'Open' : 'Closed'),
+                                style: TextStyle(
+                                  fontFamily: 'Outfit',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isShopOpen ? _successGreen : _errorRed,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
                     ],
                   ),
 
@@ -650,6 +670,148 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Vacation Notice Banner ─────────────────────────────────────────────────
+
+  SliverToBoxAdapter _buildVacationNoticeBanner() {
+    final String message = widget.shop.vacationMessage?.isNotEmpty == true
+        ? widget.shop.vacationMessage!
+        : 'We are temporarily taking a break. We will resume taking orders shortly.';
+    final String? resumeDate = widget.shop.expectedResumeDate;
+
+    return SliverToBoxAdapter(
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFB45309).withValues(alpha: 0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFFFCD34D)),
+                  ),
+                  child: const Icon(
+                    LucideIcons.palmtree,
+                    size: 18,
+                    color: Color(0xFFD97706),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Flexible(
+                            child: Text(
+                              'Store Temporarily on Vacation',
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF92400E),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFFECACA)),
+                            ),
+                            child: const Text(
+                              'Closed',
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFDC2626),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 1),
+                      const Text(
+                        'Orders are paused while the store is away',
+                        style: TextStyle(
+                          fontFamily: 'Outfit',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFDE68A).withValues(alpha: 0.8)),
+              ),
+              child: Text(
+                message,
+                style: const TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF78350F),
+                  height: 1.35,
+                ),
+              ),
+            ),
+            if (resumeDate != null && resumeDate.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(LucideIcons.calendar, size: 14, color: Color(0xFFD97706)),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Expected to resume on: ${resumeDate.trim()}',
+                    style: const TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF92400E),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -1524,79 +1686,205 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
 
   // ── Announcements & Offers Section ─────────────────────────────────
 
-  SliverToBoxAdapter _buildAnnouncementsSection() {
-    return SliverToBoxAdapter(
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFFBEB),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFFDE68A)),
+  Widget _buildAnnouncementImage(String url, {double? width, double? height, BoxFit fit = BoxFit.cover}) {
+    if (url.startsWith('data:image/') || url.startsWith('data:')) {
+      try {
+        final commaIndex = url.indexOf(',');
+        final base64Str = commaIndex != -1 ? url.substring(commaIndex + 1) : url;
+        final bytes = base64Decode(base64Str);
+        return Image.memory(
+          bytes,
+          width: width,
+          height: height,
+          fit: fit,
+          errorBuilder: (_, __, ___) => Container(
+            width: width,
+            height: height,
+            color: const Color(0xFFFEF3C7),
+            child: const Center(child: Icon(LucideIcons.image, size: 24, color: Color(0xFFB45309))),
+          ),
+        );
+      } catch (_) {
+        return Container(
+          width: width,
+          height: height,
+          color: const Color(0xFFFEF3C7),
+          child: const Center(child: Icon(LucideIcons.image, size: 24, color: Color(0xFFB45309))),
+        );
+      }
+    }
+    return CachedNetworkImage(
+      imageUrl: url,
+      width: width,
+      height: height,
+      fit: fit,
+      placeholder: (_, __) => Container(
+        width: width,
+        height: height,
+        color: const Color(0xFFFFFBEB),
+        child: const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFB45309)),
+          ),
         ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFDE68A),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.tag, size: 15, color: Color(0xFFB45309)),
+      ),
+      errorWidget: (_, __, ___) => Container(
+        width: width,
+        height: height,
+        color: const Color(0xFFFEF3C7),
+        child: const Center(child: Icon(LucideIcons.image, size: 24, color: Color(0xFFB45309))),
+      ),
+    );
+  }
+
+  Widget _buildAnnouncementCard(Map<String, dynamic> ann, {bool hasImageHeight = false}) {
+    final typeStr = (ann['type']?.toString() ?? 'GENERAL').toUpperCase();
+    final isOffer = typeStr == 'OFFER';
+    final isUrgent = typeStr == 'URGENT';
+    final isMaint = typeStr == 'MAINTENANCE' || typeStr == 'UPDATES' || typeStr == 'UPDATE';
+
+    Color bgColor;
+    Color borderColor;
+    Color badgeBg;
+    Color badgeText;
+    IconData badgeIcon;
+    String typeLabel;
+
+    if (isOffer) {
+      bgColor = const Color(0xFFFFFBEB);
+      borderColor = const Color(0xFFFDE68A);
+      badgeBg = const Color(0xFFFDE68A);
+      badgeText = const Color(0xFFB45309);
+      badgeIcon = LucideIcons.tag;
+      typeLabel = 'STORE OFFER';
+    } else if (isUrgent) {
+      bgColor = const Color(0xFFFEF2F2);
+      borderColor = const Color(0xFFFECACA);
+      badgeBg = const Color(0xFFFEE2E2);
+      badgeText = const Color(0xFFDC2626);
+      badgeIcon = LucideIcons.alertCircle;
+      typeLabel = 'IMPORTANT NOTICE';
+    } else if (isMaint) {
+      bgColor = const Color(0xFFEFF6FF);
+      borderColor = const Color(0xFFBFDBFE);
+      badgeBg = const Color(0xFFDBEAFE);
+      badgeText = const Color(0xFF1D4ED8);
+      badgeIcon = LucideIcons.refreshCw;
+      typeLabel = 'STORE UPDATE';
+    } else {
+      bgColor = const Color(0xFFECFDF5);
+      borderColor = const Color(0xFFA7F3D0);
+      badgeBg = const Color(0xFFD1FAE5);
+      badgeText = const Color(0xFF047857);
+      badgeIcon = LucideIcons.megaphone;
+      typeLabel = 'ANNOUNCEMENT';
+    }
+
+    final imageUrl = (ann['image_url'] ?? ann['imageUrl'] ?? ann['banner_url'])?.toString().trim();
+    final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+    final message = ann['message']?.toString() ?? '';
+    final code = _extractPromoCode(message);
+
+    return InkWell(
+      onTap: () => _showNewAnnouncementDialog(ann),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasImage)
+              SizedBox(
+                height: 105,
+                width: double.infinity,
+                child: _buildAnnouncementImage(imageUrl, height: 105, fit: BoxFit.cover),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
                 children: [
-                  const Text(
-                    'STORE OFFER',
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: Color(0xFFB45309),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(badgeIcon, size: 14, color: badgeText),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          typeLabel,
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                            color: badgeText,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          message,
+                          style: const TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary,
+                          ),
+                          maxLines: hasImage ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _announcements.first['message']?.toString() ?? '',
-                    style: const TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: _textPrimary,
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () {
+                      if (code != null) {
+                        Clipboard.setData(ClipboardData(text: code));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Coupon code "$code" copied!'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      } else {
+                        _showNewAnnouncementDialog(ann);
+                      }
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      backgroundColor: Colors.white,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    child: Text(
+                      code != null ? 'Copy' : 'View',
+                      style: TextStyle(fontFamily: 'Outfit', fontSize: 11.5, fontWeight: FontWeight.w700, color: badgeText),
+                    ),
                   ),
                 ],
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                final code = _extractPromoCode(_announcements.first['message']?.toString() ?? '');
-                if (code != null) {
-                  Clipboard.setData(ClipboardData(text: code));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Coupon code "$code" copied!'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                } else {
-                  _showNewAnnouncementDialog(_announcements.first);
-                }
-              },
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                backgroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: const Text(
-                'View',
-                style: TextStyle(fontFamily: 'Outfit', fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
               ),
             ),
           ],
@@ -1605,18 +1893,215 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
     );
   }
 
+  SliverToBoxAdapter _buildAnnouncementsSection() {
+    if (_announcements.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+
+    final hasAnyImage = _announcements.any((a) {
+      final img = (a['image_url'] ?? a['imageUrl'] ?? a['banner_url'])?.toString().trim();
+      return img != null && img.isNotEmpty;
+    });
+
+    if (_announcements.length == 1) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          child: _buildAnnouncementCard(_announcements.first, hasImageHeight: hasAnyImage),
+        ),
+      );
+    }
+
+    final cardHeight = hasAnyImage ? 175.0 : 75.0;
+
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: cardHeight,
+              child: PageView.builder(
+                controller: _announcementsPageController,
+                itemCount: _announcements.length,
+                onPageChanged: (idx) {
+                  setState(() {
+                    _currentAnnouncementPage = idx;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _buildAnnouncementCard(_announcements[index], hasImageHeight: hasAnyImage),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(_announcements.length, (idx) {
+                final isActive = idx == _currentAnnouncementPage;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: isActive ? 16 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: isActive ? _accent : Colors.black26,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showNewAnnouncementDialog(Map<String, dynamic> ann) {
+    final imageUrl = (ann['image_url'] ?? ann['imageUrl'] ?? ann['banner_url'])?.toString().trim();
+    final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+    final message = ann['message']?.toString() ?? '';
+    final code = _extractPromoCode(message);
+    final typeStr = (ann['type']?.toString() ?? 'ANNOUNCEMENT').toUpperCase();
+    final title = ann['title']?.toString();
+
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Store Announcement', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700)),
-        content: Text(ann['message']?.toString() ?? '', style: const TextStyle(fontFamily: 'Outfit')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close', style: TextStyle(fontFamily: 'Outfit')),
+      builder: (_) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasImage)
+                SizedBox(
+                  height: 180,
+                  width: double.infinity,
+                  child: _buildAnnouncementImage(imageUrl, height: 180, fit: BoxFit.cover),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            typeStr,
+                            style: const TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFB45309),
+                            ),
+                          ),
+                        ),
+                        if (title != null && title.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: _textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      message,
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 13.5,
+                        color: _textPrimary,
+                        height: 1.45,
+                      ),
+                    ),
+                    if (code != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'PROMO CODE',
+                                  style: TextStyle(fontFamily: 'Outfit', fontSize: 9.5, fontWeight: FontWeight.w700, color: _textSecondary),
+                                ),
+                                Text(
+                                  code,
+                                  style: const TextStyle(fontFamily: 'Outfit', fontSize: 14, fontWeight: FontWeight.w800, color: _textPrimary, letterSpacing: 1),
+                                ),
+                              ],
+                            ),
+                            ElevatedButton(
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: code));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Coupon code "$code" copied!'), behavior: SnackBarBehavior.floating),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _accent,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              ),
+                              child: const Text('Copy', style: TextStyle(fontFamily: 'Outfit', fontSize: 12, fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Close', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w600, color: _textSecondary)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1930,7 +2415,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: isAdding
+                      onPressed: (isAdding || shop.isVacationMode)
                           ? null
                           : () async {
                               await context.read<ApiCartProvider>().addItem(
@@ -1950,8 +2435,10 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _accent,
+                        backgroundColor: shop.isVacationMode ? const Color(0xFF9CA3AF) : _accent,
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0xFFE5E7EB),
+                        disabledForegroundColor: const Color(0xFF9CA3AF),
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -1961,9 +2448,11 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                               height: 18,
                               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                             )
-                          : const Text(
-                              'Add to Cart',
-                              style: TextStyle(fontFamily: 'Outfit', fontSize: 15, fontWeight: FontWeight.w700),
+                          : Text(
+                              shop.isVacationMode
+                                  ? 'Store on Vacation • Orders Paused'
+                                  : 'Add to Cart',
+                              style: const TextStyle(fontFamily: 'Outfit', fontSize: 15, fontWeight: FontWeight.w700),
                             ),
                     ),
                   ),
@@ -2011,7 +2500,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                   children: [
                     const Row(
                       children: [
-                        Icon(LucideIcons.star, color: Color(0xFFF59E0B), size: 18),
+                        Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 18),
                         SizedBox(width: 6),
                         Text(
                           'Store Ratings & Reviews',
@@ -2072,9 +2561,10 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: List.generate(5, (index) {
+                              final isFilled = index < rating.round();
                               return Icon(
-                                LucideIcons.star,
-                                color: index < rating.round() ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
+                                isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                                color: isFilled ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
                                 size: 16,
                               );
                             }),
@@ -2111,15 +2601,26 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                             child: Row(
                               children: [
                                 SizedBox(
-                                  width: 24,
-                                  child: Text(
-                                    '$star★',
-                                    style: const TextStyle(
-                                      fontFamily: 'Outfit',
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: _textSecondary,
-                                    ),
+                                  width: 26,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '$star',
+                                        style: const TextStyle(
+                                          fontFamily: 'Outfit',
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        size: 11,
+                                        color: Color(0xFFF59E0B),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -2311,20 +2812,48 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                     child: Row(
                       children: [
                         _buildReviewFilterChip(
-                          label: 'All',
                           isSelected: _selectedStarFilter == null,
                           onTap: () => setState(() => _selectedStarFilter = null),
+                          child: Text(
+                            'All',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12,
+                              fontWeight: _selectedStarFilter == null ? FontWeight.w700 : FontWeight.w500,
+                              color: _selectedStarFilter == null ? Colors.white : _textSecondary,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 8),
                         ...[5, 4, 3, 2, 1].map((star) {
+                          final isSelected = _selectedStarFilter == star;
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: _buildReviewFilterChip(
-                              label: '$star★',
-                              isSelected: _selectedStarFilter == star,
+                              isSelected: isSelected,
                               onTap: () => setState(() {
                                 _selectedStarFilter = _selectedStarFilter == star ? null : star;
                               }),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '$star',
+                                    style: TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 12,
+                                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                      color: isSelected ? Colors.white : _textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    Icons.star_rounded,
+                                    size: 13,
+                                    color: isSelected ? Colors.white : const Color(0xFFF59E0B),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         }),
@@ -2442,6 +2971,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                       final author = r.userName?.trim().isNotEmpty == true ? r.userName!.trim() : 'Customer';
                       final initial = author.isNotEmpty ? author[0].toUpperCase() : 'C';
                       final dateStr = _formatReviewDate(r.timestamp);
+                      final reviewRating = (r.rating > 0 ? r.rating : 5.0).round().clamp(1, 5);
 
                       return Container(
                         padding: const EdgeInsets.all(12),
@@ -2497,10 +3027,11 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                                 ),
                                 Row(
                                   children: List.generate(5, (i) {
+                                    final isFilled = i < reviewRating;
                                     return Icon(
-                                      LucideIcons.star,
-                                      color: i < r.rating.round() ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
-                                      size: 15,
+                                      isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                                      color: isFilled ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
+                                      size: 16,
                                     );
                                   }),
                                 ),
@@ -2532,7 +3063,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
   }
 
   Widget _buildReviewFilterChip({
-    required String label,
+    required Widget child,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
@@ -2549,15 +3080,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
             width: 1,
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : _textSecondary,
-          ),
-        ),
+        child: child,
       ),
     );
   }
@@ -2664,11 +3187,12 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: List.generate(5, (index) {
                                 final starVal = index + 1.0;
+                                final isFilled = starVal <= rating;
                                 return IconButton(
                                   onPressed: () => setModalState(() => rating = starVal),
                                   icon: Icon(
-                                    LucideIcons.star,
-                                    color: starVal <= rating ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
+                                    isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                                    color: isFilled ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
                                     size: 34,
                                   ),
                                 );
@@ -2800,6 +3324,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
     return Consumer<ApiCartProvider>(
       builder: (context, cart, _) {
         if (cart.isEmpty) return const SizedBox.shrink();
+        final bool isVacation = widget.shop.isVacationMode;
         return Positioned(
           left: 16,
           right: 16,
@@ -2807,22 +3332,39 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
           child: FadeInUp(
             duration: const Duration(milliseconds: 200),
             child: GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => ApiCheckoutPage(shop: widget.shop)),
-              ),
+              onTap: () {
+                if (isVacation) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Store is currently on vacation mode and not accepting orders.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => ApiCheckoutPage(shop: widget.shop)),
+                  );
+                }
+              },
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_accent, _accentMid],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
+                  gradient: isVacation
+                      ? const LinearGradient(
+                          colors: [Color(0xFF6B7280), Color(0xFF4B5563)],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        )
+                      : const LinearGradient(
+                          colors: [_accent, _accentMid],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: [
                     BoxShadow(
-                      color: _accent.withValues(alpha: 0.35),
+                      color: (isVacation ? const Color(0xFF4B5563) : _accent).withValues(alpha: 0.35),
                       blurRadius: 16,
                       offset: const Offset(0, 5),
                     ),
@@ -2836,7 +3378,11 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                         color: Colors.white.withValues(alpha: 0.15),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(LucideIcons.shoppingBag, color: Colors.white, size: 16),
+                      child: Icon(
+                        isVacation ? LucideIcons.palmtree : LucideIcons.shoppingBag,
+                        color: Colors.white,
+                        size: 16,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -2845,7 +3391,9 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '${cart.itemCount} ${cart.itemCount == 1 ? 'item' : 'items'} in cart',
+                            isVacation
+                                ? 'Store on Vacation'
+                                : '${cart.itemCount} ${cart.itemCount == 1 ? 'item' : 'items'} in cart',
                             style: const TextStyle(
                               fontFamily: 'Outfit',
                               fontSize: 12,
@@ -2866,18 +3414,18 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                       ),
                     ),
                     Row(
-                      children: const [
+                      children: [
                         Text(
-                          'View Cart',
-                          style: TextStyle(
+                          isVacation ? 'Orders Paused' : 'View Cart',
+                          style: const TextStyle(
                             fontFamily: 'Outfit',
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
                         ),
-                        SizedBox(width: 4),
-                        Icon(LucideIcons.arrowRight, color: Colors.white, size: 15),
+                        const SizedBox(width: 4),
+                        const Icon(LucideIcons.arrowRight, color: Colors.white, size: 15),
                       ],
                     ),
                   ],
@@ -3302,6 +3850,23 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool hasVariants = product.hasVariant && product.variants.isNotEmpty;
+    final double storeDiscPercent = shop.storeDiscountPercent;
+    final double basePrice = product.basePrice;
+    final double prodDiscAmount = product.productDiscountAmount;
+    final double afterProdPrice = product.effectivePrice;
+    final double storeDiscountAmt = storeDiscPercent > 0 ? (afterProdPrice * (storeDiscPercent / 100.0)) : 0.0;
+    final double cardPrice = (afterProdPrice - storeDiscountAmt).clamp(0.0, double.infinity);
+
+    final double? rawMrp = product.mrp;
+    final double? cardMrp = (rawMrp != null && rawMrp > cardPrice)
+        ? rawMrp
+        : ((prodDiscAmount > 0 || storeDiscPercent > 0) && basePrice > cardPrice ? basePrice : null);
+    final bool cardHasDiscount = cardMrp != null && cardMrp > cardPrice;
+    final double cardSaved = cardHasDiscount ? (cardMrp - cardPrice) : 0.0;
+    final bool isAmountDisc = product.isAmountDiscount && product.discountAmount > 0 && storeDiscPercent <= 0;
+    final int cardDiscPercent = cardHasDiscount && cardMrp > 0
+        ? (((cardMrp - cardPrice) / cardMrp) * 100).round()
+        : 0;
 
     return GestureDetector(
       onTap: () {
@@ -3361,6 +3926,35 @@ class _ProductCard extends StatelessWidget {
                         ),
                         child: Text(
                           '${product.variants.length} options',
+                          style: const TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (cardHasDiscount)
+                    Positioned(
+                      top: 7,
+                      left: hasVariants ? 76 : 7,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16A34A),
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          isAmountDisc
+                              ? '₹${product.discountAmount.toStringAsFixed(product.discountAmount.truncateToDouble() == product.discountAmount ? 0 : 2)} OFF'
+                              : '$cardDiscPercent% OFF',
                           style: const TextStyle(
                             fontFamily: 'Outfit',
                             fontSize: 9.5,
@@ -3451,19 +4045,51 @@ class _ProductCard extends StatelessWidget {
                     const Spacer(),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Flexible(
-                          child: Text(
-                            '₹${product.displayPrice.toStringAsFixed(product.displayPrice.truncateToDouble() == product.displayPrice ? 0 : 2)}',
-                            style: const TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primaryBlue,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '₹${cardPrice.toStringAsFixed(cardPrice.truncateToDouble() == cardPrice ? 0 : 2)}',
+                                    style: const TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.primaryBlue,
+                                    ),
+                                  ),
+                                  if (cardHasDiscount && cardMrp != null) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '₹${cardMrp.toStringAsFixed(cardMrp.truncateToDouble() == cardMrp ? 0 : 2)}',
+                                      style: const TextStyle(
+                                        fontFamily: 'Outfit',
+                                        fontSize: 10.5,
+                                        color: AppTheme.textTertiary,
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              if (cardHasDiscount && cardSaved > 0)
+                                Text(
+                                  'Save ₹${cardSaved.toStringAsFixed(cardSaved.truncateToDouble() == cardSaved ? 0 : 2)}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Outfit',
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF16A34A),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -3517,6 +4143,44 @@ class _QuickAddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (shop.isVacationMode) {
+      return GestureDetector(
+        onTap: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Store is currently on vacation mode and not accepting orders.'),
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF3F4F6),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Icon(LucideIcons.pauseCircle, size: 12, color: Color(0xFF9CA3AF)),
+              SizedBox(width: 4),
+              Text(
+                'Paused',
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Consumer<ApiCartProvider>(
       builder: (context, cart, _) {
         final qty = cart.totalQuantityOf(product.id);
@@ -3655,22 +4319,34 @@ class _CartBadgeButton extends StatelessWidget {
     return Consumer<ApiCartProvider>(
       builder: (context, cart, _) {
         if (cart.isEmpty) return const SizedBox.shrink();
+        final bool isVacation = shop.isVacationMode;
         return GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => ApiCheckoutPage(shop: shop)),
-          ),
+          onTap: () {
+            if (isVacation) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Store is currently on vacation mode and not accepting orders.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => ApiCheckoutPage(shop: shop)),
+              );
+            }
+          },
           child: Container(
             margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: AppTheme.primaryBlue,
+              color: isVacation ? const Color(0xFF6B7280) : AppTheme.primaryBlue,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(LucideIcons.shoppingBag, color: Colors.white, size: 14),
+                Icon(isVacation ? LucideIcons.palmtree : LucideIcons.shoppingBag, color: Colors.white, size: 14),
                 const SizedBox(width: 5),
                 Text(
                   '${cart.itemCount}',

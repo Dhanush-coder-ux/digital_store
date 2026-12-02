@@ -21,6 +21,7 @@ import '../models/profile_provider.dart';
 import '../models/user_order_provider.dart';
 import '../models/return_request_model.dart';
 import '../models/return_request_provider.dart';
+import '../models/return_policy_helper.dart';
 import '../core/models/address_model.dart';
 import '../theme/app_theme.dart';
 import 'cart_page.dart';
@@ -613,6 +614,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
               // 6. Payment & Price Breakdown Card
               _buildPaymentBreakdownCard(),
+              const SizedBox(height: 16),
+
+              // Cancellation & Refund Policy Card
+              _buildCancellationRefundPolicyCard(shop),
               const SizedBox(height: 24),
 
               // 7. Order Action Buttons
@@ -894,6 +899,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   // SECTION 3: ORDER LIFECYCLE / TRACKING TIMELINE
   // ═══════════════════════════════════════════════════════════════════
   Widget _buildTrackingCard() {
+    final shop = _resolveShop(context);
+    final cancelText = _order.getCancelledByDisplay(shop?.name);
     if (_isCancelled) {
       return Container(
         padding: const EdgeInsets.all(16),
@@ -927,7 +934,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       color: _error,
                     ),
                   ),
-                  if (_order.cancelledByDisplay != null) ...[
+                  if (cancelText != null) ...[
                     const SizedBox(height: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -937,7 +944,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         border: Border.all(color: _error.withValues(alpha: 0.25)),
                       ),
                       child: Text(
-                        _order.cancelledByDisplay!,
+                        cancelText,
                         style: const TextStyle(
                           fontFamily: 'Outfit',
                           fontSize: 11,
@@ -1812,6 +1819,204 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   }
 
   // ═══════════════════════════════════════════════════════════════════
+  // SECTION 7: CANCELLATION & REFUND POLICY
+  // ═══════════════════════════════════════════════════════════════════
+  Widget _buildCancellationRefundPolicyCard(Shop? shop) {
+    final isCod = _paymentMethod.toLowerCase().contains('cash') ||
+        _paymentMethod.toLowerCase().contains('cod');
+
+    // Resolve policy considering order items and shop
+    ApiOrderItem? itemWithOverride;
+    for (final it in _order.items) {
+      if (!ReturnPolicyInfo.isInheritOrEmpty(it.returnPolicy)) {
+        itemWithOverride = it;
+        break;
+      }
+    }
+
+    final policyInfo = ReturnPolicyInfo.resolve(
+      orderItem: itemWithOverride ?? (_order.items.isNotEmpty ? _order.items.first : null),
+      shop: shop,
+    );
+
+    final isNonReturnable = !policyInfo.isReturnable;
+    final cardIcon = isNonReturnable
+        ? LucideIcons.shieldAlert
+        : (policyInfo.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);
+    final iconColor = isNonReturnable
+        ? const Color(0xFFE11D48)
+        : (policyInfo.isExchangeOnly ? const Color(0xFFD97706) : _info);
+    final iconBgColor = isNonReturnable
+        ? const Color(0xFFFFE4E6)
+        : (policyInfo.isExchangeOnly ? const Color(0xFFFEF3C7) : _infoBg);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(cardIcon, size: 16, color: iconColor),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Cancellation & Return Policy',
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isNonReturnable ? const Color(0xFFFFF1F2).withValues(alpha: 0.5) : _secondarySurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isNonReturnable ? const Color(0xFFFECDD3) : _border,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(LucideIcons.clock, size: 15, color: _amber),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Order Cancellation',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: _textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            isCod
+                                ? 'Orders can be cancelled before dispatch without any charge. Cash on delivery requires no refund.'
+                                : 'Pre-paid orders cancelled before dispatch are refunded directly to the original payment source within 2-4 working days.',
+                            style: const TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12.5,
+                              color: _textSecondary,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Divider(color: isNonReturnable ? const Color(0xFFFECDD3) : _border, height: 1),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      isNonReturnable
+                          ? LucideIcons.ban
+                          : (policyInfo.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.rotateCcw),
+                      size: 15,
+                      color: isNonReturnable ? const Color(0xFFE11D48) : _success,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  policyInfo.title,
+                                  style: const TextStyle(
+                                    fontFamily: 'Outfit',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: _textPrimary,
+                                  ),
+                                ),
+                              ),
+                              if (policyInfo.isOverridden) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    'Item Specific',
+                                    style: TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            policyInfo.details,
+                            style: const TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12.5,
+                              color: _textSecondary,
+                              height: 1.45,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            policyInfo.refundText,
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12,
+                              color: isNonReturnable ? const Color(0xFF9F1239) : _textSecondary,
+                              height: 1.4,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
   // SECTION 7: ORDER ACTIONS
   // ═══════════════════════════════════════════════════════════════════
   Widget _buildActionButtons(Shop? shop) {
@@ -2143,7 +2348,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           )
                             ..['cancelled_by_source'] = 'DIGITAL_STORE'
                             ..['cancelled_by'] = 'Customer'
-                            ..['cancelled_by_label'] = 'Cancelled by Customer';
+                            ..['cancelled_by_label'] = 'Cancelled by you';
                           setState(() {
                             _order = (updated ??
                                     _order.copyWith(

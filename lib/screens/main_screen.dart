@@ -54,28 +54,36 @@ class _MainScreenState extends State<MainScreen> {
       }
 
       final locProvider = context.read<LocationProvider>();
-      final locationAddress = await locProvider.requestLocationAndGeocode();
-      
-      // Fetch shops with location
-      context.read<ShopProvider>().fetchAllShops(
-        lat: locProvider.latitude,
-        lng: locProvider.longitude,
-      );
-
-      if (locationAddress != null && userId != null) {
-        final profile = context.read<ProfileProvider>();
-        final existing = profile.addresses.any((a) => 
-          a.fullAddress == locationAddress.fullAddress || 
-          (a.city.isNotEmpty && a.city == locationAddress.city && a.pincode == locationAddress.pincode)
-        );
+      if (!locProvider.isManualLocation) {
+        final locationAddress = await locProvider.requestLocationAndGeocode();
         
-        if (!existing) {
-          final newAddress = locationAddress.copyWith(
-            addressId: DateTime.now().millisecondsSinceEpoch.toString(),
-            isDefault: profile.addresses.isEmpty,
+        // Fetch shops with location
+        context.read<ShopProvider>().fetchAllShops(
+          lat: locProvider.latitude,
+          lng: locProvider.longitude,
+        );
+
+        if (locationAddress != null && userId != null) {
+          final profile = context.read<ProfileProvider>();
+          final existing = profile.addresses.any((a) => 
+            a.fullAddress == locationAddress.fullAddress || 
+            (a.city.isNotEmpty && a.city == locationAddress.city && a.pincode == locationAddress.pincode)
           );
-          await profile.addAddress(userId, newAddress);
+          
+          if (!existing) {
+            final newAddress = locationAddress.copyWith(
+              addressId: DateTime.now().millisecondsSinceEpoch.toString(),
+              isDefault: profile.addresses.isEmpty,
+            );
+            await profile.addAddress(userId, newAddress);
+          }
         }
+      } else {
+        // User has a selected delivery address: preserve it and do not overwrite with GPS!
+        context.read<ShopProvider>().fetchAllShops(
+          lat: locProvider.latitude,
+          lng: locProvider.longitude,
+        );
       }
     });
   }

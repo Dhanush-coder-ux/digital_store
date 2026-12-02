@@ -27,6 +27,7 @@ import '../models/api_cart_provider.dart';
 import '../models/cart_session_model.dart';
 import '../models/order_model.dart';
 import '../models/profile_provider.dart';
+import '../models/return_policy_helper.dart';
 import '../models/providers.dart';
 import '../core/auth/auth_provider.dart';
 import '../core/models/address_model.dart';
@@ -787,6 +788,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.shop.isVacationMode) _buildCheckoutVacationNotice(),
           // 1. Compact Shop Identity Summary
           _buildShopSummaryRow(),
           const SizedBox(height: 12),
@@ -829,6 +831,80 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
             calc: deliveryCalc,
             selectedOption: selectedOption,
           ),
+          const SizedBox(height: 12),
+
+          // 8. Return & Refund Policy Trust Badge
+          _buildReturnRefundTrustBadge(),
+        ],
+      ),
+    );
+  }
+
+  // ── Vacation Notice Banner ────────────────────────────────────────────────
+
+  Widget _buildCheckoutVacationNotice() {
+    final String message = widget.shop.vacationMessage?.isNotEmpty == true
+        ? widget.shop.vacationMessage!
+        : 'This store is temporarily taking a break and cannot accept orders right now.';
+    final String? resumeDate = widget.shop.expectedResumeDate;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFECACA), width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(LucideIcons.alertTriangle, size: 18, color: Color(0xFFDC2626)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Orders Currently Paused — Store on Vacation',
+                  style: TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF991B1B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            message,
+            style: const TextStyle(
+              fontFamily: 'Outfit',
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF7F1D1D),
+              height: 1.35,
+            ),
+          ),
+          if (resumeDate != null && resumeDate.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(LucideIcons.calendar, size: 13, color: Color(0xFFDC2626)),
+                const SizedBox(width: 5),
+                Text(
+                  'Expected to resume: ${resumeDate.trim()}',
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF991B1B),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -895,8 +971,10 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.verified, size: 14, color: _amberPrimary),
+                    if (widget.shop.isVerified) ...[
+                      const SizedBox(width: 4),
+                      const Icon(Icons.verified, size: 14, color: _amberPrimary),
+                    ],
                   ],
                 ),
                 Text(
@@ -2177,12 +2255,41 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     final double totalGst = cart.totalGstAmount;
     final double cgst = double.parse((totalGst / 2.0).toStringAsFixed(2));
     final double sgst = double.parse((totalGst - cgst).toStringAsFixed(2));
+    final double totalSavings = cart.totalSavings;
 
     return _sectionCard(
       title: 'Order Summary',
       icon: LucideIcons.receipt,
       child: Column(
         children: [
+          if (totalSavings > 0) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF86EFAC)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.sparkles, size: 16, color: Color(0xFF15803D)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'You saved ₹${totalSavings.toStringAsFixed(2)} on this order!',
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (totalGst > 0) ...[
             _summaryRow(
               'Items Base Price',
@@ -2211,6 +2318,14 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
             'Items Subtotal (${cart.itemCount})',
             '₹${subtotal.toStringAsFixed(2)}',
           ),
+          if (totalSavings > 0) ...[
+            const SizedBox(height: 8),
+            _summaryRow(
+              'Total Savings',
+              '-₹${totalSavings.toStringAsFixed(2)}',
+              isGreen: true,
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2310,28 +2425,107 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     );
   }
 
-  Widget _summaryRow(String label, String value) {
+  Widget _summaryRow(String label, String value, {bool isGreen = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Outfit',
             fontSize: 13,
-            color: _textSecondary,
+            color: isGreen ? _successGreen : _textSecondary,
+            fontWeight: isGreen ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Outfit',
             fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: _textPrimary,
+            fontWeight: isGreen ? FontWeight.w700 : FontWeight.w600,
+            color: isGreen ? _successGreen : _textPrimary,
           ),
         ),
       ],
+    );
+  }
+
+  // ── 8. Return & Refund Policy Trust Badge ───────────────────────────
+
+  Widget _buildReturnRefundTrustBadge() {
+    final policyInfo = ReturnPolicyInfo.resolve(shop: widget.shop);
+
+    final isNonReturnable = !policyInfo.isReturnable;
+    final badgeIcon = isNonReturnable
+        ? LucideIcons.shieldAlert
+        : (policyInfo.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);
+    final badgeColor = isNonReturnable
+        ? const Color(0xFFE11D48)
+        : (policyInfo.isExchangeOnly ? const Color(0xFFD97706) : _amberPrimary);
+    final badgeBg = isNonReturnable
+        ? const Color(0xFFFFE4E6)
+        : (policyInfo.isExchangeOnly ? const Color(0xFFFEF3C7) : _amberLight);
+    final badgeBorder = isNonReturnable
+        ? const Color(0xFFFECDD3)
+        : (policyInfo.isExchangeOnly ? const Color(0xFFFDE68A) : _amberBorder);
+
+    final displayTitle = policyInfo.title.toLowerCase().contains('return')
+        ? policyInfo.title
+        : 'Return Policy • ${policyInfo.title}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: _surfaceSecondary,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderSubtle),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: badgeBg,
+              shape: BoxShape.circle,
+              border: Border.all(color: badgeBorder),
+            ),
+            child: Icon(
+              badgeIcon,
+              size: 18,
+              color: badgeColor,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayTitle,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  policyInfo.details,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 12,
+                    color: _textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2368,7 +2562,10 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
         _selectedAddress == null &&
         _addressController.text.trim().isEmpty;
 
+    final bool isVacationMode = widget.shop.isVacationMode;
+
     final bool canPlace = !isPlacing &&
+        !isVacationMode &&
         !isBelowMinOrder &&
         !isOutsideRadius &&
         !noDeliveryAvailable &&
@@ -2420,6 +2617,16 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                     height: 1.15,
                   ),
                 ),
+                if (cart.totalSavings > 0)
+                  Text(
+                    'Saved ₹${cart.totalSavings.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 11,
+                      color: _successGreen,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -2476,7 +2683,16 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                           ),
                         ],
                       )
-                    : isBelowMinOrder
+                    : isVacationMode
+                        ? const Text(
+                            'Store on Vacation (Orders Paused)',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          )
+                        : isBelowMinOrder
                         ? Text(
                             'Add ₹${minOrderDiff.toStringAsFixed(0)} more',
                             style: const TextStyle(

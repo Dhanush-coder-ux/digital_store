@@ -26,9 +26,9 @@ class ShopReview {
     return ShopReview(
       userId: json['user_id']?.toString() ?? '',
       shopId: json['shop_id']?.toString() ?? '',
-      rating: _parseDouble(json['rating']),
-      reviewText: json['review_text']?.toString(),
-      userName: json['user_name']?.toString() ?? json['userName']?.toString() ?? json['author_name']?.toString(),
+      rating: _parseDouble(json['rating'] ?? json['stars'] ?? json['star_rating'] ?? json['score']),
+      reviewText: json['review_text']?.toString() ?? json['text']?.toString() ?? json['comment']?.toString(),
+      userName: json['user_name']?.toString() ?? json['userName']?.toString() ?? json['author_name']?.toString() ?? json['name']?.toString(),
       timestamp: json['timestamp'] != null
           ? DateTime.tryParse(json['timestamp'].toString())
           : null,
@@ -52,10 +52,11 @@ class ShopReview {
   }
 
   static double _parseDouble(dynamic val) {
-    if (val == null) return 0.0;
-    if (val is double) return val;
-    if (val is int) return val.toDouble();
-    return double.tryParse(val.toString()) ?? 0.0;
+    if (val == null) return 5.0;
+    if (val is num) return val.toDouble() > 0 ? val.toDouble() : 5.0;
+    final parsed = double.tryParse(val.toString());
+    if (parsed != null && parsed > 0) return parsed;
+    return 5.0;
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:animate_do/animate_do.dart';
 import '../models/api_cart_provider.dart';
 import '../models/shop_provider.dart';
 import '../models/shop_model.dart';
+import '../models/return_policy_helper.dart';
 import '../l10n/app_translations.dart';
 import '../theme/app_theme.dart';
 import 'api_checkout_page.dart';
@@ -127,6 +128,18 @@ class CartPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 24),
+                    Builder(
+                      builder: (ctx) {
+                        final activeShopId = cart.shopId;
+                        Shop? activeShop;
+                        if (activeShopId != null && activeShopId.isNotEmpty) {
+                          activeShop = shopProvider.shops.where((s) => s.id == activeShopId).firstOrNull;
+                        }
+                        activeShop ??= shopProvider.shops.isNotEmpty ? shopProvider.shops.first : null;
+                        return ReturnRefundTrustCard(shop: activeShop);
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -151,6 +164,97 @@ class CartPage extends StatelessWidget {
           isTab: true,
         );
       },
+    );
+  }
+}
+
+/// Reassuring Trust Badge for Return & Refund Policy
+class ReturnRefundTrustCard extends StatelessWidget {
+  final EdgeInsetsGeometry? margin;
+  final Shop? shop;
+  final dynamic policy;
+
+  const ReturnRefundTrustCard({
+    super.key,
+    this.margin,
+    this.shop,
+    this.policy,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final policyInfo = ReturnPolicyInfo.resolve(
+      shop: shop,
+      productPolicy: policy,
+    );
+
+    final isNonReturnable = !policyInfo.isReturnable;
+    final iconColor = isNonReturnable
+        ? const Color(0xFFE11D48)
+        : (policyInfo.isExchangeOnly ? const Color(0xFFD97706) : AppTheme.primaryBlue);
+    final iconBgColor = isNonReturnable
+        ? const Color(0xFFFFE4E6)
+        : (policyInfo.isExchangeOnly ? const Color(0xFFFEF3C7) : AppTheme.skyBlue);
+    final cardIcon = isNonReturnable
+        ? LucideIcons.shieldAlert
+        : (policyInfo.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);
+
+    final displayTitle = policyInfo.title.toLowerCase().contains('return')
+        ? policyInfo.title
+        : 'Return Policy • ${policyInfo.title}';
+
+    return Container(
+      margin: margin,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: iconBgColor.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: iconColor.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: iconBgColor,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              cardIcon,
+              size: 18,
+              color: iconColor,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayTitle,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  policyInfo.details,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 12,
+                    color: AppTheme.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

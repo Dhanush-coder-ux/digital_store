@@ -183,7 +183,7 @@ class UserOrderProvider extends ChangeNotifier {
       if (isCancel) {
         map['cancelled_by_source'] = 'DIGITAL_STORE';
         map['cancelled_by'] = 'Customer';
-        map['cancelled_by_label'] = 'Cancelled by Customer';
+        map['cancelled_by_label'] = 'Cancelled by you';
       }
       return map;
     }

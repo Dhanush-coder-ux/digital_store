@@ -45,6 +45,7 @@ class ApiOrder {
   final String id;
   final String? uiId;
   final String shopId;
+  final String? shopName;
   final String? customerId;
   final String status;
   final String? description;
@@ -73,6 +74,7 @@ class ApiOrder {
     required this.id,
     this.uiId,
     required this.shopId,
+    this.shopName,
     this.customerId,
     required this.status,
     this.description,
@@ -106,11 +108,13 @@ class ApiOrder {
     List<dynamic>? returns,
     Map<String, dynamic>? calculationInfos,
     Map<String, dynamic>? additionalInfos,
+    String? shopName,
   }) {
     return ApiOrder(
       id: id,
       uiId: uiId,
       shopId: shopId,
+      shopName: shopName ?? this.shopName,
       customerId: customerId,
       status: status ?? this.status,
       description: description,
@@ -254,29 +258,79 @@ class ApiOrder {
     return null;
   }
 
-  String? get cancelledByDisplay {
+  String? getCancelledByDisplay([String? shopNameOverride]) {
     if (!isCancelledOrRejected) return null;
+
+    final resolvedShopName = (shopNameOverride != null && shopNameOverride.trim().isNotEmpty)
+        ? shopNameOverride.trim()
+        : (shopName != null && shopName!.trim().isNotEmpty)
+            ? shopName!.trim()
+            : (additionalInfos?['shop_name']?.toString().trim().isNotEmpty == true)
+                ? additionalInfos!['shop_name'].toString().trim()
+                : (additionalInfos?['shopName']?.toString().trim().isNotEmpty == true)
+                    ? additionalInfos!['shopName'].toString().trim()
+                    : null;
+
+    final fallbackShopLabel = resolvedShopName != null && resolvedShopName.isNotEmpty
+        ? 'Cancelled by $resolvedShopName'
+        : 'Cancelled by Shop';
+
     final src = cancelledBySource ?? '';
     final rawLabel =
         (additionalInfos?['cancelled_by_label'] ?? '').toString().trim();
     final rawActor = (additionalInfos?['cancelled_by'] ?? '').toString().trim();
 
-    if (src.contains('DIGITAL') ||
+    // 1. Check if cancelled by customer / user
+    final isCustomer = src.contains('DIGITAL') ||
         src.contains('CUSTOMER') ||
-        rawActor.toUpperCase() == 'CUSTOMER') {
-      return 'Cancelled by Customer';
+        src.contains('USER') ||
+        rawActor.toUpperCase() == 'CUSTOMER' ||
+        rawActor.toUpperCase() == 'USER' ||
+        rawLabel.toUpperCase().contains('CUSTOMER') ||
+        rawLabel.toUpperCase().contains('YOU');
+
+    if (isCustomer) {
+      return 'Cancelled by you';
     }
-    if (src.contains('INVENTQ') ||
-        rawActor.toUpperCase().contains('INVENTQ')) {
-      return 'Cancelled manually by InventQ';
+
+    // 2. Check if cancelled by shop / merchant / InventQ
+    final isShopOrMerchant = src.contains('INVENTQ') ||
+        src.contains('SHOP') ||
+        src.contains('STORE') ||
+        src.contains('MERCHANT') ||
+        src.contains('SELLER') ||
+        rawActor.toUpperCase().contains('INVENTQ') ||
+        rawActor.toUpperCase().contains('SHOP') ||
+        rawActor.toUpperCase().contains('STORE') ||
+        rawActor.toUpperCase().contains('MERCHANT') ||
+        rawActor.toUpperCase().contains('SELLER') ||
+        rawLabel.toUpperCase().contains('INVENTQ') ||
+        rawLabel.toUpperCase().contains('SHOP') ||
+        rawLabel.toUpperCase().contains('STORE') ||
+        rawLabel.toUpperCase().contains('MERCHANT') ||
+        rawLabel.toUpperCase().contains('SELLER');
+
+    if (isShopOrMerchant) {
+      return fallbackShopLabel;
     }
-    if (rawLabel.isNotEmpty) return rawLabel;
+
+    if (rawLabel.isNotEmpty) {
+      // If rawLabel mentions InventQ, replace with friendly shop label
+      if (rawLabel.toUpperCase().contains('INVENTQ')) {
+        return fallbackShopLabel;
+      }
+      return rawLabel;
+    }
+
     final legacy = additionalInfos?['canceled_by']?.toString().trim();
     if (legacy != null && legacy.isNotEmpty) {
-      return 'Cancelled manually by InventQ';
+      return fallbackShopLabel;
     }
-    return null;
+
+    return fallbackShopLabel;
   }
+
+  String? get cancelledByDisplay => getCancelledByDisplay();
 
   bool get hasAcceptedReturnRequest => returnRequests.any((rr) =>
       rr is Map &&
@@ -521,10 +575,20 @@ class ApiOrder {
       );
     }).toList();
 
+    final String? shopName = firstNonEmptyString([
+      json['shop_name'],
+      json['shopName'],
+      if (json['shop'] is Map) json['shop']['name'],
+      if (json['shop'] is Map) json['shop']['shop_name'],
+      additionalInfos?['shop_name'],
+      additionalInfos?['shopName'],
+    ]);
+
     return ApiOrder(
       id: json['id']?.toString() ?? '',
       uiId: json['ui_id']?.toString(),
       shopId: json['shop_id']?.toString() ?? '',
+      shopName: shopName,
       customerId: json['customer_id']?.toString(),
       status: json['status']?.toString() ?? 'PENDING',
       description: json['description']?.toString(),
@@ -558,6 +622,7 @@ class ApiOrder {
   Map<String, dynamic> toJson() => {
         'id': id,
         'shop_id': shopId,
+        if (shopName != null) 'shop_name': shopName,
         'status': status,
         'total_amount': totalAmount,
         'items': items.map((e) => e.toJson()).toList(),
@@ -595,6 +660,7 @@ class ApiOrderItem {
   final double returnedQuantity;
   final String? itemStatus;
   final List<dynamic> returns;
+  final dynamic returnPolicy;
 
   const ApiOrderItem({
     this.orderItemId,
@@ -614,6 +680,7 @@ class ApiOrderItem {
     this.returnedQuantity = 0.0,
     this.itemStatus,
     this.returns = const [],
+    this.returnPolicy,
   });
 
   ApiOrderItem copyWith({
@@ -625,6 +692,7 @@ class ApiOrderItem {
     double? returnedQuantity,
     String? itemStatus,
     List<dynamic>? returns,
+    dynamic returnPolicy,
   }) {
     return ApiOrderItem(
       orderItemId: orderItemId,
@@ -644,6 +712,7 @@ class ApiOrderItem {
       returnedQuantity: returnedQuantity ?? this.returnedQuantity,
       itemStatus: itemStatus ?? this.itemStatus,
       returns: returns ?? this.returns,
+      returnPolicy: returnPolicy ?? this.returnPolicy,
     );
   }
 
@@ -745,6 +814,19 @@ class ApiOrderItem {
     final rawGstAmt = json['gst_amount'];
     final double? gstAmount = rawGstAmt != null ? parseDouble(rawGstAmt) : null;
 
+    final rawReturnPolicy = json['return_policy'] ??
+        json['refund_policy'] ??
+        (json['product'] is Map
+            ? (json['product']['return_policy'] ??
+                json['product']['refund_policy'] ??
+                json['product']['additional_infos']?['return_policy'])
+            : null) ??
+        (json['item_info'] is Map
+            ? (json['item_info']['return_policy'] ??
+                json['item_info']['refund_policy'] ??
+                json['item_info']['additional_infos']?['return_policy'])
+            : null);
+
     return ApiOrderItem(
       orderItemId: json['id']?.toString() ?? json['order_item_id']?.toString(),
       productId: json['product_id']?.toString() ?? '',
@@ -764,6 +846,7 @@ class ApiOrderItem {
       returnedQuantity: parseDouble(json['returned_quantity']),
       itemStatus: json['status']?.toString(),
       returns: json['returns'] is List ? (json['returns'] as List) : const [],
+      returnPolicy: rawReturnPolicy,
     );
   }
 

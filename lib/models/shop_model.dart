@@ -23,6 +23,11 @@ class Shop {
   final double? distance;
   final double? rating;
   final int? reviewCount;
+  final dynamic returnPolicyData;
+  final bool? rawVacationMode;
+  final String? rawVacationMessage;
+  final String? rawExpectedResumeDate;
+  final bool? rawIsVerified;
 
   const Shop({
     required this.id,
@@ -44,6 +49,11 @@ class Shop {
     this.distance,
     this.rating,
     this.reviewCount,
+    this.returnPolicyData,
+    this.rawVacationMode,
+    this.rawVacationMessage,
+    this.rawExpectedResumeDate,
+    this.rawIsVerified,
   });
 
   factory Shop.fromJson(Map<String, dynamic> json) {
@@ -63,6 +73,125 @@ class Shop {
       return [];
     }
 
+    final addInfos = json['additional_infos'] is Map<String, dynamic>
+        ? json['additional_infos'] as Map<String, dynamic>
+        : (json['datas'] is Map<String, dynamic> ? json['datas'] as Map<String, dynamic> : null);
+    final busInfos = json['business_infos'] is Map<String, dynamic>
+        ? json['business_infos'] as Map<String, dynamic>
+        : null;
+
+    // Vacation Mode extraction
+    bool? parsedVacationMode;
+    if (json['vacation_mode'] is bool) {
+      parsedVacationMode = json['vacation_mode'] as bool;
+    } else if (json['is_vacation_mode'] is bool) {
+      parsedVacationMode = json['is_vacation_mode'] as bool;
+    } else if (json['is_on_vacation'] is bool) {
+      parsedVacationMode = json['is_on_vacation'] as bool;
+    } else if (json['vacation_infos'] is Map) {
+      final v = json['vacation_infos'] as Map;
+      if (v['enabled'] is bool) {
+        parsedVacationMode = v['enabled'] as bool;
+      } else if (v['vacation_mode'] is bool) {
+        parsedVacationMode = v['vacation_mode'] as bool;
+      }
+    }
+    if (parsedVacationMode == null && addInfos != null) {
+      if (addInfos['vacation_mode'] is bool) {
+        parsedVacationMode = addInfos['vacation_mode'] as bool;
+      } else if (addInfos['is_vacation_mode'] is bool) {
+        parsedVacationMode = addInfos['is_vacation_mode'] as bool;
+      } else if (addInfos['vacation_infos'] is Map) {
+        final v = addInfos['vacation_infos'] as Map;
+        if (v['enabled'] is bool) parsedVacationMode = v['enabled'] as bool;
+      }
+    }
+    if (parsedVacationMode == null && busInfos != null) {
+      if (busInfos['vacation_mode'] is bool) {
+        parsedVacationMode = busInfos['vacation_mode'] as bool;
+      } else if (busInfos['vacation_infos'] is Map) {
+        final v = busInfos['vacation_infos'] as Map;
+        if (v['enabled'] is bool) parsedVacationMode = v['enabled'] as bool;
+      }
+    }
+
+    // Vacation Message extraction
+    String? parsedVacationMsg = json['vacation_message']?.toString() ??
+        json['vacation_notice']?.toString();
+    if ((parsedVacationMsg == null || parsedVacationMsg.isEmpty) && json['vacation_infos'] is Map) {
+      parsedVacationMsg = (json['vacation_infos'] as Map)['message']?.toString();
+    }
+    if ((parsedVacationMsg == null || parsedVacationMsg.isEmpty) && addInfos != null) {
+      parsedVacationMsg = addInfos['vacation_message']?.toString() ??
+          addInfos['vacation_notice']?.toString();
+      if ((parsedVacationMsg == null || parsedVacationMsg.isEmpty) && addInfos['vacation_infos'] is Map) {
+        parsedVacationMsg = (addInfos['vacation_infos'] as Map)['message']?.toString();
+      }
+    }
+    if ((parsedVacationMsg == null || parsedVacationMsg.isEmpty) && busInfos != null) {
+      parsedVacationMsg = busInfos['vacation_message']?.toString();
+      if ((parsedVacationMsg == null || parsedVacationMsg.isEmpty) && busInfos['vacation_infos'] is Map) {
+        parsedVacationMsg = (busInfos['vacation_infos'] as Map)['message']?.toString();
+      }
+    }
+
+    // Vacation Resume Date extraction
+    String? parsedResumeDate = json['vacation_resume_date']?.toString() ??
+        json['expected_resume_date']?.toString() ??
+        json['resume_date']?.toString();
+    if ((parsedResumeDate == null || parsedResumeDate.isEmpty) && json['vacation_infos'] is Map) {
+      final v = json['vacation_infos'] as Map;
+      parsedResumeDate = v['resume_date']?.toString() ?? v['expected_resume_date']?.toString();
+    }
+    if ((parsedResumeDate == null || parsedResumeDate.isEmpty) && addInfos != null) {
+      parsedResumeDate = addInfos['vacation_resume_date']?.toString() ??
+          addInfos['expected_resume_date']?.toString() ??
+          addInfos['resume_date']?.toString();
+      if ((parsedResumeDate == null || parsedResumeDate.isEmpty) && addInfos['vacation_infos'] is Map) {
+        final v = addInfos['vacation_infos'] as Map;
+        parsedResumeDate = v['resume_date']?.toString() ?? v['expected_resume_date']?.toString();
+      }
+    }
+    if ((parsedResumeDate == null || parsedResumeDate.isEmpty) && busInfos != null) {
+      parsedResumeDate = busInfos['vacation_resume_date']?.toString() ??
+          busInfos['expected_resume_date']?.toString() ??
+          busInfos['resume_date']?.toString();
+      if ((parsedResumeDate == null || parsedResumeDate.isEmpty) && busInfos['vacation_infos'] is Map) {
+        final v = busInfos['vacation_infos'] as Map;
+        parsedResumeDate = v['resume_date']?.toString() ?? v['expected_resume_date']?.toString();
+      }
+    }
+
+    // Verified Status extraction
+    bool? parsedVerified;
+    if (json['is_verified'] is bool) {
+      parsedVerified = json['is_verified'] as bool;
+    } else if (json['isVerified'] is bool) {
+      parsedVerified = json['isVerified'] as bool;
+    } else if (json['verified'] is bool) {
+      parsedVerified = json['verified'] as bool;
+    } else if (json['verification_status'] != null) {
+      parsedVerified = json['verification_status'].toString().toLowerCase() == 'verified';
+    }
+    if (parsedVerified == null && addInfos != null) {
+      if (addInfos['is_verified'] is bool) {
+        parsedVerified = addInfos['is_verified'] as bool;
+      } else if (addInfos['verified'] is bool) {
+        parsedVerified = addInfos['verified'] as bool;
+      } else if (addInfos['verification_status'] != null) {
+        parsedVerified = addInfos['verification_status'].toString().toLowerCase() == 'verified';
+      }
+    }
+    if (parsedVerified == null && busInfos != null) {
+      if (busInfos['is_verified'] is bool) {
+        parsedVerified = busInfos['is_verified'] as bool;
+      } else if (busInfos['verified'] is bool) {
+        parsedVerified = busInfos['verified'] as bool;
+      } else if (busInfos['verification_status'] != null) {
+        parsedVerified = busInfos['verification_status'].toString().toLowerCase() == 'verified';
+      }
+    }
+
     return Shop(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? 'Unnamed Shop',
@@ -74,12 +203,8 @@ class Shop {
       address: json['address'] is Map<String, dynamic>
           ? json['address'] as Map<String, dynamic>
           : null,
-      businessInfos: json['business_infos'] is Map<String, dynamic>
-          ? json['business_infos'] as Map<String, dynamic>
-          : null,
-      additionalInfos: json['additional_infos'] is Map<String, dynamic>
-          ? json['additional_infos'] as Map<String, dynamic>
-          : null,
+      businessInfos: busInfos,
+      additionalInfos: addInfos,
       visibleOnline: json['visible_online'] == true,
       operatingHours: parseListOfMaps(json['operating_hours']),
       deliveryOptions: parseListOfMaps(json['delivery_options']),
@@ -95,6 +220,19 @@ class Shop {
       reviewCount: json['review_count'] != null
           ? int.tryParse(json['review_count'].toString())
           : (json['reviews_count'] != null ? int.tryParse(json['reviews_count'].toString()) : null),
+      returnPolicyData: json['return_policy'] ??
+          json['refund_policy'] ??
+          json['cancellation_policy'] ??
+          (addInfos != null
+              ? (addInfos['return_policy'] ?? addInfos['refund_policy'])
+              : null) ??
+          (busInfos != null
+              ? (busInfos['return_policy'] ?? busInfos['refund_policy'])
+              : null),
+      rawVacationMode: parsedVacationMode,
+      rawVacationMessage: parsedVacationMsg,
+      rawExpectedResumeDate: parsedResumeDate,
+      rawIsVerified: parsedVerified,
     );
   }
 
@@ -119,8 +257,16 @@ class Shop {
 
   /// Convenience getter: Return Policy
   dynamic get returnPolicy {
-    if (additionalInfos == null) return null;
-    return additionalInfos!['return_policy'];
+    if (returnPolicyData != null) return returnPolicyData;
+    if (additionalInfos != null) {
+      if (additionalInfos!['return_policy'] != null) return additionalInfos!['return_policy'];
+      if (additionalInfos!['refund_policy'] != null) return additionalInfos!['refund_policy'];
+    }
+    if (businessInfos != null) {
+      if (businessInfos!['return_policy'] != null) return businessInfos!['return_policy'];
+      if (businessInfos!['refund_policy'] != null) return businessInfos!['refund_policy'];
+    }
+    return null;
   }
 
   /// Convenience getter: Delivery Info Message
@@ -149,6 +295,57 @@ class Shop {
     return null;
   }
 
+  /// Active store-wide discount percentage if configured on shop level
+  double get storeDiscountPercent {
+    // 1. Check additional_infos
+    if (additionalInfos != null) {
+      if (additionalInfos!['discount_percent'] != null) {
+        final val = double.tryParse(additionalInfos!['discount_percent'].toString());
+        if (val != null && val > 0) return val;
+      }
+      if (additionalInfos!['store_discount'] != null) {
+        final val = double.tryParse(additionalInfos!['store_discount'].toString());
+        if (val != null && val > 0) return val;
+      }
+      if (additionalInfos!['discount'] != null) {
+        final val = double.tryParse(additionalInfos!['discount'].toString().replaceAll(RegExp(r'[^0-9.]'), ''));
+        if (val != null && val > 0) return val;
+      }
+    }
+    // 2. Check business_infos
+    if (businessInfos != null) {
+      if (businessInfos!['discount_percent'] != null) {
+        final val = double.tryParse(businessInfos!['discount_percent'].toString());
+        if (val != null && val > 0) return val;
+      }
+      if (businessInfos!['store_discount'] != null) {
+        final val = double.tryParse(businessInfos!['store_discount'].toString());
+        if (val != null && val > 0) return val;
+      }
+    }
+    // 3. Check announcements for active store discount / promo
+    for (final ann in announcements) {
+      if (ann['discount_percent'] != null) {
+        final val = double.tryParse(ann['discount_percent'].toString());
+        if (val != null && val > 0) return val;
+      }
+      if (ann['discount'] != null) {
+        final val = double.tryParse(ann['discount'].toString().replaceAll(RegExp(r'[^0-9.]'), ''));
+        if (val != null && val > 0) return val;
+      }
+      final msg = ann['message']?.toString() ?? ann['title']?.toString() ?? '';
+      final match = RegExp(r'(\d+(?:\.\d+)?)\s*%\s*OFF', caseSensitive: false).firstMatch(msg);
+      if (match != null) {
+        final val = double.tryParse(match.group(1)!);
+        if (val != null && val > 0) return val;
+      }
+    }
+    return 0.0;
+  }
+
+  /// Whether shop has an active store-wide discount
+  bool get hasStoreDiscount => storeDiscountPercent > 0;
+
   /// Whether there's a delivery option configured
   bool get hasDelivery => deliveryOptions.isNotEmpty;
 
@@ -171,6 +368,109 @@ class Shop {
     return min == double.infinity ? 0.0 : min;
   }
 
+  /// Whether the merchant has vacation mode enabled
+  bool get isVacationMode {
+    if (rawVacationMode != null) return rawVacationMode!;
+    if (additionalInfos != null) {
+      if (additionalInfos!['vacation_mode'] == true) return true;
+      final vInfos = additionalInfos!['vacation_infos'];
+      if (vInfos is Map && (vInfos['enabled'] == true || vInfos['vacation_mode'] == true)) return true;
+    }
+    if (businessInfos != null) {
+      if (businessInfos!['vacation_mode'] == true) return true;
+      final vInfos = businessInfos!['vacation_infos'];
+      if (vInfos is Map && (vInfos['enabled'] == true || vInfos['vacation_mode'] == true)) return true;
+    }
+    return false;
+  }
+
+  /// Custom notice message during vacation
+  String? get vacationMessage {
+    if (rawVacationMessage != null && rawVacationMessage!.trim().isNotEmpty) {
+      return rawVacationMessage!.trim();
+    }
+    if (additionalInfos != null) {
+      final msg = additionalInfos!['vacation_message']?.toString();
+      if (msg != null && msg.trim().isNotEmpty) return msg.trim();
+      final vInfos = additionalInfos!['vacation_infos'];
+      if (vInfos is Map && vInfos['message'] != null && vInfos['message'].toString().trim().isNotEmpty) {
+        return vInfos['message'].toString().trim();
+      }
+    }
+    if (businessInfos != null) {
+      final msg = businessInfos!['vacation_message']?.toString();
+      if (msg != null && msg.trim().isNotEmpty) return msg.trim();
+      final vInfos = businessInfos!['vacation_infos'];
+      if (vInfos is Map && vInfos['message'] != null && vInfos['message'].toString().trim().isNotEmpty) {
+        return vInfos['message'].toString().trim();
+      }
+    }
+    return null;
+  }
+
+  /// Expected date when shop will resume taking orders
+  String? get expectedResumeDate {
+    if (rawExpectedResumeDate != null && rawExpectedResumeDate!.trim().isNotEmpty) {
+      return rawExpectedResumeDate!.trim();
+    }
+    if (additionalInfos != null) {
+      final d = additionalInfos!['vacation_resume_date']?.toString() ??
+          additionalInfos!['expected_resume_date']?.toString() ??
+          additionalInfos!['resume_date']?.toString();
+      if (d != null && d.trim().isNotEmpty) return d.trim();
+      final vInfos = additionalInfos!['vacation_infos'];
+      if (vInfos is Map) {
+        final vd = vInfos['resume_date']?.toString() ?? vInfos['expected_resume_date']?.toString();
+        if (vd != null && vd.trim().isNotEmpty) return vd.trim();
+      }
+    }
+    if (businessInfos != null) {
+      final d = businessInfos!['vacation_resume_date']?.toString() ??
+          businessInfos!['expected_resume_date']?.toString() ??
+          businessInfos!['resume_date']?.toString();
+      if (d != null && d.trim().isNotEmpty) return d.trim();
+      final vInfos = businessInfos!['vacation_infos'];
+      if (vInfos is Map) {
+        final vd = vInfos['resume_date']?.toString() ?? vInfos['expected_resume_date']?.toString();
+        if (vd != null && vd.trim().isNotEmpty) return vd.trim();
+      }
+    }
+    return null;
+  }
+
+  /// Whether the shop is a verified merchant
+  bool get isVerified {
+    if (rawIsVerified != null) return rawIsVerified!;
+    if (additionalInfos != null) {
+      if (additionalInfos!['is_verified'] == true ||
+          additionalInfos!['isVerified'] == true ||
+          additionalInfos!['verified'] == true) {
+        return true;
+      }
+      if (additionalInfos!['verification_status']?.toString().toLowerCase() == 'verified') {
+        return true;
+      }
+    }
+    if (businessInfos != null) {
+      if (businessInfos!['is_verified'] == true ||
+          businessInfos!['isVerified'] == true ||
+          businessInfos!['verified'] == true) {
+        return true;
+      }
+      if (businessInfos!['verification_status']?.toString().toLowerCase() == 'verified') {
+        return true;
+      }
+    }
+    if (isGstRegistered) return true;
+    return true; // Default in digital store marketplace context: all onboarded shops are verified
+  }
+
+  /// Whether shop is currently open and accepting orders
+  bool get isOpen {
+    if (isVacationMode) return false;
+    return visibleOnline;
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -191,6 +491,10 @@ class Shop {
         'distance': distance,
         if (rating != null) 'rating': rating,
         if (reviewCount != null) 'review_count': reviewCount,
+        'vacation_mode': isVacationMode,
+        if (vacationMessage != null) 'vacation_message': vacationMessage,
+        if (expectedResumeDate != null) 'vacation_resume_date': expectedResumeDate,
+        'is_verified': isVerified,
       };
 }
 

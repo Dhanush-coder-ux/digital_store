@@ -117,6 +117,19 @@ class ApiCartProvider extends ChangeNotifier {
     );
   }
 
+  double get totalSavings {
+    if (_items.isNotEmpty) {
+      return double.parse(
+        _items.fold(0.0, (sum, i) => sum + i.totalSavings).toStringAsFixed(2),
+      );
+    }
+    return double.parse(
+      _localMirror.values
+          .fold(0.0, (sum, e) => sum + e.totalSavings)
+          .toStringAsFixed(2),
+    );
+  }
+
   // Local mirror items for fast UI before backend sync
   List<LocalCartEntry> get localItems => _localMirror.values.toList();
 
@@ -588,10 +601,12 @@ class ApiCartProvider extends ChangeNotifier {
               'name': cached.name,
               'image_url': cached.imageUrls,
               'selling_price': cached.displayPrice,
+              'mrp': cached.strikethroughPrice ?? cached.mrp,
               'gst': cached.gst,
               'pricing_infos': {
                 'sell_price': cached.displayPrice,
                 'online_sell_price': cached.displayPrice,
+                'mrp': cached.strikethroughPrice ?? cached.mrp,
               },
             }
           };
@@ -1189,4 +1204,13 @@ class LocalCartEntry {
 
   /// Line total
   double get lineTotal => product.displayPrice * qty;
+
+  /// Total savings for local entry
+  double get totalSavings {
+    final strike = product.strikethroughPrice ?? product.mrp;
+    if (strike != null && strike > product.displayPrice) {
+      return (strike - product.displayPrice) * qty;
+    }
+    return 0.0;
+  }
 }

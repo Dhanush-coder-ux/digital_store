@@ -19,8 +19,13 @@ class ShopProvider extends ChangeNotifier {
   bool _hasFetched = false;
   
   String _selectedDeliveryType = 'INSTANT';
+  double? _lastLat;
+  double? _lastLng;
 
   ShopProvider(this._service);
+
+  double? get lastLat => _lastLat;
+  double? get lastLng => _lastLng;
 
   List<Shop> get shops => _shops;
   bool get isLoading => _isLoading;
@@ -33,7 +38,7 @@ class ShopProvider extends ChangeNotifier {
   void setDeliveryType(String type, {double? lat, double? lng}) {
     if (_selectedDeliveryType != type) {
       _selectedDeliveryType = type;
-      fetchAllShops(force: true, lat: lat, lng: lng);
+      fetchAllShops(force: true, lat: lat ?? _lastLat, lng: lng ?? _lastLng);
     }
   }
 
@@ -47,8 +52,8 @@ class ShopProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      double? finalLat = lat;
-      double? finalLng = lng;
+      double? finalLat = lat ?? _lastLat;
+      double? finalLng = lng ?? _lastLng;
 
       if (finalLat == null || finalLng == null) {
         if (kDebugMode) print('ShopProvider: Fetching current location...');
@@ -57,7 +62,10 @@ class ShopProvider extends ChangeNotifier {
         finalLng = position.longitude;
       }
 
-      if (kDebugMode) print('ShopProvider: Fetching all shops...');
+      _lastLat = finalLat;
+      _lastLng = finalLng;
+
+      if (kDebugMode) print('ShopProvider: Fetching all shops for ($finalLat, $finalLng)...');
       _shops = await _service.fetchAllShops(lat: finalLat, lng: finalLng, deliveryType: deliveryType ?? _selectedDeliveryType);
       if (kDebugMode) print('ShopProvider: Successfully fetched ${_shops.length} shops');
       _hasFetched = true;

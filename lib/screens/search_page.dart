@@ -879,13 +879,44 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                         )
                       : const Icon(LucideIcons.store, color: AppTheme.primaryBlue, size: 24),
                 ),
-                title: Text(
-                  shop.name,
-                  style: const TextStyle(
-                    fontFamily: 'Outfit',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
+                title: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        shop.name,
+                        style: const TextStyle(
+                          fontFamily: 'Outfit',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (shop.isVerified) ...[
+                      const SizedBox(width: 4),
+                      const Icon(Icons.verified, size: 14, color: AppTheme.primary),
+                    ],
+                    if (shop.isVacationMode || !shop.isOpen) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: AppTheme.errorRed.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'CLOSED',
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.errorRed,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1067,6 +1098,30 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                                     child: const Icon(LucideIcons.package2, size: 32, color: AppTheme.textTertiary),
                                   ),
                           ),
+                          if (product.hasDiscount && product.savedAmount > 0)
+                            Positioned(
+                              top: 8,
+                              left: 8,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF16A34A),
+                                  borderRadius: BorderRadius.circular(10),
+                                  boxShadow: AppTheme.shadowSmall,
+                                ),
+                                child: Text(
+                                  product.isAmountDiscount && product.discountAmount > 0
+                                      ? '₹${product.discountAmount.toStringAsFixed(product.discountAmount.truncateToDouble() == product.discountAmount ? 0 : 2)} OFF'
+                                      : '${product.discountPercent?.round() ?? 0}% OFF',
+                                  style: const TextStyle(
+                                    fontFamily: 'Outfit',
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 10,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
                           Positioned(
                             top: 8,
                             right: 8,
@@ -1077,14 +1132,31 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                                 borderRadius: BorderRadius.circular(12),
                                 boxShadow: AppTheme.shadowSmall,
                               ),
-                              child: Text(
-                                '₹${product.displayPrice.toStringAsFixed(0)}',
-                                style: const TextStyle(
-                                  fontFamily: 'Outfit',
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: AppTheme.primaryBlue,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '₹${product.displayPrice.toStringAsFixed(product.displayPrice.truncateToDouble() == product.displayPrice ? 0 : 2)}',
+                                    style: const TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: AppTheme.primaryBlue,
+                                    ),
+                                  ),
+                                  if (product.strikethroughPrice != null && product.strikethroughPrice! > product.displayPrice) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '₹${product.strikethroughPrice!.toStringAsFixed(product.strikethroughPrice!.truncateToDouble() == product.strikethroughPrice ? 0 : 2)}',
+                                      style: const TextStyle(
+                                        fontFamily: 'Outfit',
+                                        fontSize: 10,
+                                        color: AppTheme.textTertiary,
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ),

@@ -128,6 +128,29 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
   String get _storeRating => (widget.store['rating'] ?? 4.5).toString();
   String get _storeTime => widget.store['time'] as String? ?? '30min';
   String get _storeId => widget.store['id'] as String? ?? '0';
+
+  bool get _isVacationMode {
+    final vMode = widget.store['vacation_mode'] ??
+        widget.store['is_vacation_mode'] ??
+        (widget.store['additional_infos'] is Map ? widget.store['additional_infos']['vacation_mode'] : null) ??
+        (widget.store['vacation_infos'] is Map ? widget.store['vacation_infos']['enabled'] : null);
+    return vMode == true;
+  }
+
+  String? get _vacationMessage {
+    return widget.store['vacation_message'] as String? ??
+        (widget.store['additional_infos'] is Map ? widget.store['additional_infos']['vacation_message'] as String? : null) ??
+        (widget.store['vacation_infos'] is Map ? widget.store['vacation_infos']['message'] as String? : null);
+  }
+
+  String? get _expectedResumeDate {
+    return widget.store['vacation_resume_date'] as String? ??
+        widget.store['expected_resume_date'] as String? ??
+        (widget.store['additional_infos'] is Map ? (widget.store['additional_infos']['vacation_resume_date'] ?? widget.store['additional_infos']['expected_resume_date']) as String? : null) ??
+        (widget.store['vacation_infos'] is Map ? (widget.store['vacation_infos']['resume_date'] ?? widget.store['vacation_infos']['expected_resume_date']) as String? : null);
+  }
+
+  bool get _isVerified => widget.store['is_verified'] != false && widget.store['isVerified'] != false;
   List<Map<String, dynamic>> get _regularCustomers =>
       (widget.store['regularCustomers'] as List<dynamic>?)
           ?.cast<Map<String, dynamic>>() ??
@@ -176,7 +199,6 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
           slivers: [
             _buildSliverAppBar(context),
             _buildShopInfoSliver(context),
-            _buildTopRatingSummaryBanner(context),
             _buildBrowseProductsActionCard(context),
             _buildReviewsSection(context),
             const SliverToBoxAdapter(child: SizedBox(height: 100)),
@@ -294,7 +316,6 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
       slivers: [
         _buildSliverAppBar(context),
         _buildShopInfoSliver(context),
-        _buildTopRatingSummaryBanner(context),
         SliverAppBar(
           pinned: true,
           toolbarHeight: 160,
@@ -443,7 +464,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                   children: [
                     const Row(
                       children: [
-                        Icon(LucideIcons.star, color: Color(0xFFF59E0B), size: 18),
+                        Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 18),
                         SizedBox(width: 6),
                         Text(
                           'Store Ratings & Reviews',
@@ -504,9 +525,10 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: List.generate(5, (index) {
+                              final isFilled = index < rating.round();
                               return Icon(
-                                LucideIcons.star,
-                                color: index < rating.round() ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
+                                isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                                color: isFilled ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
                                 size: 16,
                               );
                             }),
@@ -543,15 +565,26 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                             child: Row(
                               children: [
                                 SizedBox(
-                                  width: 24,
-                                  child: Text(
-                                    '$star★',
-                                    style: const TextStyle(
-                                      fontFamily: 'Outfit',
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.textSecondary,
-                                    ),
+                                  width: 26,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '$star',
+                                        style: const TextStyle(
+                                          fontFamily: 'Outfit',
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppTheme.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        size: 11,
+                                        color: Color(0xFFF59E0B),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -743,20 +776,48 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                     child: Row(
                       children: [
                         _buildReviewFilterChip(
-                          label: 'All',
                           isSelected: _selectedStarFilter == null,
                           onTap: () => setState(() => _selectedStarFilter = null),
+                          child: Text(
+                            'All',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12,
+                              fontWeight: _selectedStarFilter == null ? FontWeight.w700 : FontWeight.w500,
+                              color: _selectedStarFilter == null ? Colors.white : AppTheme.textSecondary,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 8),
                         ...[5, 4, 3, 2, 1].map((star) {
+                          final isSelected = _selectedStarFilter == star;
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: _buildReviewFilterChip(
-                              label: '$star★',
-                              isSelected: _selectedStarFilter == star,
+                              isSelected: isSelected,
                               onTap: () => setState(() {
                                 _selectedStarFilter = _selectedStarFilter == star ? null : star;
                               }),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '$star',
+                                    style: TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 12,
+                                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                      color: isSelected ? Colors.white : AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    Icons.star_rounded,
+                                    size: 13,
+                                    color: isSelected ? Colors.white : const Color(0xFFF59E0B),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         }),
@@ -874,6 +935,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                       final author = r.userName?.trim().isNotEmpty == true ? r.userName!.trim() : 'Customer';
                       final initial = author.isNotEmpty ? author[0].toUpperCase() : 'C';
                       final dateStr = _formatReviewDate(r.timestamp);
+                      final reviewRating = (r.rating > 0 ? r.rating : 5.0).round().clamp(1, 5);
 
                       return Container(
                         padding: const EdgeInsets.all(12),
@@ -929,10 +991,11 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                                 ),
                                 Row(
                                   children: List.generate(5, (i) {
+                                    final isFilled = i < reviewRating;
                                     return Icon(
-                                      LucideIcons.star,
-                                      color: i < r.rating.round() ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
-                                      size: 15,
+                                      isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                                      color: isFilled ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
+                                      size: 16,
                                     );
                                   }),
                                 ),
@@ -964,7 +1027,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
   }
 
   Widget _buildReviewFilterChip({
-    required String label,
+    required Widget child,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
@@ -981,15 +1044,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
             width: 1,
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : AppTheme.textSecondary,
-          ),
-        ),
+        child: child,
       ),
     );
   }
@@ -1096,11 +1151,12 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: List.generate(5, (index) {
                                 final starVal = index + 1.0;
+                                final isFilled = starVal <= rating;
                                 return IconButton(
                                   onPressed: () => setModalState(() => rating = starVal),
                                   icon: Icon(
-                                    LucideIcons.star,
-                                    color: starVal <= rating ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
+                                    isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                                    color: isFilled ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
                                     size: 34,
                                   ),
                                 );
@@ -1367,7 +1423,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                 children: [
                   Row(
                     children: [
-                      Expanded(
+                      Flexible(
                         child: Text(
                           _storeName,
                           style: const TextStyle(
@@ -1376,8 +1432,15 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      if (_isVerified) ...[
+                        const SizedBox(width: 6),
+                        const Icon(Icons.verified, size: 20, color: AppTheme.primary),
+                      ],
+                      const SizedBox(width: 10),
                       GestureDetector(
                         onTap: () => setState(() => _isFollowing = !_isFollowing),
                         child: AnimatedContainer(
@@ -1446,12 +1509,12 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.successGreen,
+                          color: _isVacationMode ? AppTheme.errorRed : AppTheme.successGreen,
                           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         ),
-                        child: const Text(
-                          'OPEN',
-                          style: TextStyle(
+                        child: Text(
+                          _isVacationMode ? 'CLOSED' : 'OPEN',
+                          style: const TextStyle(
                             fontFamily: 'Outfit',
                             color: AppTheme.white,
                             fontSize: 10,
@@ -1461,11 +1524,79 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                       ),
                     ],
                   ),
+                  if (_isVacationMode) ...[
+                    const SizedBox(height: AppTheme.md),
+                    _buildVacationBanner(),
+                  ],
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildVacationBanner() {
+    final msg = _vacationMessage?.isNotEmpty == true
+        ? _vacationMessage!
+        : 'We are temporarily taking a break. We will resume taking orders shortly.';
+    final date = _expectedResumeDate;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(LucideIcons.palmtree, color: Color(0xFFD97706), size: 16),
+              SizedBox(width: 6),
+              Text(
+                'Store on Vacation • Orders Paused',
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  color: Color(0xFF92400E),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            msg,
+            style: const TextStyle(
+              fontFamily: 'Outfit',
+              color: Color(0xFF78350F),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (date != null && date.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(LucideIcons.calendar, size: 12, color: Color(0xFFD97706)),
+                const SizedBox(width: 4),
+                Text(
+                  'Expected to resume: ${date.trim()}',
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    color: Color(0xFF92400E),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -2387,6 +2518,15 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
     Map<String, dynamic> product,
     double price,
   ) {
+    if (_isVacationMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Store is currently on vacation mode and not accepting orders.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     final cart = context.read<CartProvider>();
     final productObj = Product(
       id: '${_storeId}_${product["name"]}',
