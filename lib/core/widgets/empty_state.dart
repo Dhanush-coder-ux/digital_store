@@ -5,11 +5,12 @@
 //
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'empty_illustration.dart';
+export 'empty_illustration.dart';
 import '../../theme/app_theme.dart';
 
 class EmptyStateWidget extends StatelessWidget {
-  final IconData icon;
+  final EmptyArt art;
   final String title;
   final String? subtitle;
   final String? actionLabel;
@@ -17,7 +18,7 @@ class EmptyStateWidget extends StatelessWidget {
 
   const EmptyStateWidget({
     super.key,
-    required this.icon,
+    required this.art,
     required this.title,
     this.subtitle,
     this.actionLabel,
@@ -25,7 +26,7 @@ class EmptyStateWidget extends StatelessWidget {
   });
 
   factory EmptyStateWidget.noShops({VoidCallback? onRetry}) => EmptyStateWidget(
-    icon: LucideIcons.store,
+    art: EmptyArt.store,
     title: 'No Shops Available',
     subtitle: 'There are no shops near you right now.\nCheck back later!',
     actionLabel: 'Refresh',
@@ -33,112 +34,80 @@ class EmptyStateWidget extends StatelessWidget {
   );
 
   factory EmptyStateWidget.noProducts() => const EmptyStateWidget(
-    icon: LucideIcons.package2,
+    art: EmptyArt.parcel,
     title: 'No Products Yet',
     subtitle: 'This shop hasn\'t added any products yet.',
   );
 
   factory EmptyStateWidget.noOrders() => const EmptyStateWidget(
-    icon: LucideIcons.shoppingBag,
+    art: EmptyArt.parcel,
     title: 'No Orders Yet',
     subtitle: 'Your order history will appear here\nafter your first purchase.',
   );
 
   factory EmptyStateWidget.noFavorites() => const EmptyStateWidget(
-    icon: LucideIcons.heart,
+    art: EmptyArt.heart,
     title: 'No Favorites Yet',
     subtitle: 'Products and shops you love\nwill appear here.',
   );
 
   factory EmptyStateWidget.noReviews() => const EmptyStateWidget(
-    icon: LucideIcons.messageSquare,
+    art: EmptyArt.review,
     title: 'No Reviews Yet',
     subtitle: 'Be the first to review this shop!',
   );
 
   factory EmptyStateWidget.noSearchResults() => const EmptyStateWidget(
-    icon: LucideIcons.search,
+    art: EmptyArt.search,
     title: 'No Results Found',
     subtitle: 'Try a different search term.',
   );
 
-  factory EmptyStateWidget.noAddresses({VoidCallback? onAdd}) => EmptyStateWidget(
-    icon: LucideIcons.mapPin,
-    title: 'No Saved Addresses',
-    subtitle: 'Add a delivery address to get started.',
-    actionLabel: 'Add Address',
-    onAction: onAdd,
-  );
+  factory EmptyStateWidget.noAddresses({VoidCallback? onAdd}) =>
+      EmptyStateWidget(
+        art: EmptyArt.pin,
+        title: 'No Saved Addresses',
+        subtitle: 'Add a delivery address to get started.',
+        actionLabel: 'Add Address',
+        onAction: onAdd,
+      );
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                color: AppTheme.primaryBlue.withOpacity(0.5),
-                size: 36,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 8),
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.xl,
+          vertical: AppTheme.lg,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              EmptyIllustration(art),
+              const SizedBox(height: AppTheme.md),
               Text(
-                subtitle!,
+                title,
+                style: text.headlineSmall,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 14,
-                  color: AppTheme.textSecondary.withOpacity(0.7),
-                  height: 1.5,
-                ),
               ),
-            ],
-            if (onAction != null && actionLabel != null) ...[
-              const SizedBox(height: 24),
-              OutlinedButton(
-                onPressed: onAction,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.primaryBlue,
-                  side: BorderSide(
-                    color: AppTheme.primaryBlue.withOpacity(0.3),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              if (subtitle != null) ...[
+                const SizedBox(height: AppTheme.sm),
+                Text(
+                  subtitle!,
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(height: 1.45),
                 ),
-                child: Text(
-                  actionLabel!,
-                  style: const TextStyle(
-                    fontFamily: 'Outfit',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
+              ],
+              if (onAction != null && actionLabel != null) ...[
+                const SizedBox(height: AppTheme.xl),
+                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

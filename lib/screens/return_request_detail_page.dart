@@ -1,3 +1,4 @@
+import '../theme/app_theme.dart';
 // lib/screens/return_request_detail_page.dart
 //
 // Shows detailed view and real-time status of a customer's return request.
@@ -26,12 +27,12 @@ class ReturnRequestDetailPage extends StatefulWidget {
 }
 
 class _ReturnRequestDetailPageState extends State<ReturnRequestDetailPage> {
-  static const Color _bg = Color(0xFFF8FAFC);
+  static const Color _bg = AppTheme.background;
   static const Color _surface = Colors.white;
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _textPrimary = Color(0xFF0F172A);
-  static const Color _textSecondary = Color(0xFF64748B);
-  static const Color _amber = Color(0xFFD97706);
+  static const Color _border = AppTheme.border;
+  static const Color _textPrimary = AppTheme.primaryText;
+  static const Color _textSecondary = AppTheme.secondaryText;
+  static const Color _amber = AppTheme.primaryDark;
   static const Color _error = Color(0xFFDC2626);
   static const Color _success = Color(0xFF16A34A);
 
@@ -460,10 +461,10 @@ class _ReturnRequestDetailPageState extends State<ReturnRequestDetailPage> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: AppTheme.bgSecondary,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(LucideIcons.package, size: 20, color: Color(0xFF64748B)),
+                child: const Icon(LucideIcons.package, size: 20, color: AppTheme.secondaryText),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -524,9 +525,9 @@ class _ReturnRequestDetailPageState extends State<ReturnRequestDetailPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppTheme.background,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppTheme.border),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

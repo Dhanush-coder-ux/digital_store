@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
@@ -35,6 +36,7 @@ class _HomePageState extends State<HomePage> {
       lat: loc.latitude,
       lng: loc.longitude,
     );
+    if (!mounted) return;
     final auth = context.read<AuthProvider>();
     if (auth.isAuthenticated && auth.userId != null) {
       await context.read<ProfileProvider>().fetchProfile(auth.userId!, force: true);
@@ -69,10 +71,12 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: AppTheme.xxl),
                   _buildStoresHeader(),
                   const SizedBox(height: AppTheme.md),
-                  _buildStoresList(),
-                  const SizedBox(height: AppTheme.xxxl + 40),
                 ]),
               ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(AppTheme.lg, 0, AppTheme.lg, 100),
+              sliver: _buildStoresList(),
             ),
           ],
         ),
@@ -95,7 +99,7 @@ class _HomePageState extends State<HomePage> {
             offset: const Offset(0, 6),
           ),
           BoxShadow(
-            color: const Color(0xFF493629).withValues(alpha: 0.05),
+            color: AppTheme.primaryText.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -111,6 +115,9 @@ class _HomePageState extends State<HomePage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  Image.asset('assets/Vivid S-Cart Shopping Icon.png',
+                      width: 48, height: 48, cacheWidth: 160, semanticLabel: 'ShopiQ'),
+                  const SizedBox(width: AppTheme.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,13 +413,13 @@ class _HomePageState extends State<HomePage> {
     return Consumer<ShopProvider>(
       builder: (context, sp, _) {
         if (sp.isLoading && sp.shops.isEmpty) {
-          return _buildShimmer();
+          return SliverToBoxAdapter(child: _buildShimmer());
         }
         if (sp.error != null && sp.shops.isEmpty) {
-          return _buildError(sp);
+          return SliverToBoxAdapter(child: _buildError(sp));
         }
         if (!sp.hasFetched || sp.shops.isEmpty) {
-          return _buildEmpty();
+          return SliverToBoxAdapter(child: _buildEmpty());
         }
 
         final dynamicCats = sp.shops
@@ -428,20 +435,18 @@ class _HomePageState extends State<HomePage> {
             : sp.shops.where((s) => s.categories.any((c) => c.toLowerCase().contains(cat.toLowerCase()))).toList();
 
         if (filtered.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTheme.xxl),
-            child: Center(
-              child: Column(children: [
-                const Icon(LucideIcons.store, color: AppTheme.textTertiary, size: 40),
-                const SizedBox(height: AppTheme.sm),
-                Text('No stores in this category', style: Theme.of(context).textTheme.bodyMedium),
-              ]),
+          return const SliverToBoxAdapter(
+            child: EmptyStateWidget(
+              art: EmptyArt.store,
+              title: 'No stores in this category',
+              subtitle: 'Choose another category to explore nearby stores.',
             ),
           );
         }
 
-        return Column(
-          children: filtered.map((shop) => _buildStoreCardFromShop(shop)).toList(),
+        return SliverList.builder(
+          itemCount: filtered.length,
+          itemBuilder: (_, index) => _buildStoreCardFromShop(filtered[index]),
         );
       },
     );
@@ -449,6 +454,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildStoreCardFromShop(Shop shop) {
     return StoreCard(
+      key: ValueKey(shop.id),
       name: shop.name,
       imageUrl: (shop.logoUrl != null && shop.logoUrl!.isNotEmpty) ? shop.logoUrl! : (shop.bannerUrl ?? ''),
       shopId: shop.id,
@@ -510,17 +516,9 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildEmpty() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppTheme.xxl),
-      child: Column(children: [
-        const Icon(LucideIcons.store, color: AppTheme.textTertiary, size: 40),
-        const SizedBox(height: AppTheme.sm),
-        Text('No stores found nearby', style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: 4),
-        Text('Try a different location or discovery scope.',
-          textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-      ]),
-    );
-  }
+  Widget _buildEmpty() => const EmptyStateWidget(
+    art: EmptyArt.store,
+    title: 'No stores found nearby',
+    subtitle: 'Try a different location or expand your search area.',
+  );
 }

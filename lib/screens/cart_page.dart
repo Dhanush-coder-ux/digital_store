@@ -1,7 +1,7 @@
+import '../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:animate_do/animate_do.dart';
 import '../models/api_cart_provider.dart';
 import '../models/shop_provider.dart';
 import '../models/shop_model.dart';
@@ -50,85 +50,19 @@ class CartPage extends StatelessWidget {
               ),
             ),
             body: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppTheme.lg),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    FadeInDown(
-                      duration: const Duration(milliseconds: 400),
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppTheme.primaryBlue.withValues(alpha: 0.08),
-                        ),
-                        child: const Icon(
-                          LucideIcons.shoppingBag,
-                          size: 48,
-                          color: AppTheme.primaryBlue,
-                        ),
-                      ),
+                    EmptyStateWidget(
+                      art: EmptyArt.bag,
+                      title: context.tr('cart_empty'),
+                      subtitle: context.tr('cart_empty_desc'),
+                      actionLabel: context.tr('start_shopping'),
+                      onAction: () => MainScreen.pageIndexNotifier.value = 0,
                     ),
-                    const SizedBox(height: 24),
-                    FadeIn(
-                      duration: const Duration(milliseconds: 500),
-                      child: Text(
-                        context.tr('cart_empty'),
-                        style: const TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    FadeIn(
-                      duration: const Duration(milliseconds: 600),
-                      child: Text(
-                        context.tr('cart_empty_desc'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: 14,
-                          color: AppTheme.textSecondary,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    FadeInUp(
-                      duration: const Duration(milliseconds: 700),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            MainScreen.pageIndexNotifier.value = 0;
-                          },
-                          icon: const Icon(LucideIcons.arrowLeft, size: 18),
-                          label: Text(
-                            context.tr('start_shopping'),
-                            style: const TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryBlue,
-                            foregroundColor: AppTheme.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            elevation: 0,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppTheme.lg),
                     Builder(
                       builder: (ctx) {
                         final activeShopId = cart.shopId;
@@ -191,10 +125,10 @@ class ReturnRefundTrustCard extends StatelessWidget {
     final isNonReturnable = !policyInfo.isReturnable;
     final iconColor = isNonReturnable
         ? const Color(0xFFE11D48)
-        : (policyInfo.isExchangeOnly ? const Color(0xFFD97706) : AppTheme.primaryBlue);
+        : (policyInfo.isExchangeOnly ? AppTheme.primaryDark : AppTheme.primaryBlue);
     final iconBgColor = isNonReturnable
         ? const Color(0xFFFFE4E6)
-        : (policyInfo.isExchangeOnly ? const Color(0xFFFEF3C7) : AppTheme.skyBlue);
+        : (policyInfo.isExchangeOnly ? AppTheme.softPeach : AppTheme.skyBlue);
     final cardIcon = isNonReturnable
         ? LucideIcons.shieldAlert
         : (policyInfo.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);

@@ -18,7 +18,7 @@ class ApiConfig {
         return 'https://dev.gateway.inventq.in/api';
 
       case 'test-dev':
-        return 'http://172.27.192.1:8080/api';
+        return 'http://192.168.31.71:8080/api';
 
       case 'staging':
         return 'https://staging.gateway.inventq.in/api';

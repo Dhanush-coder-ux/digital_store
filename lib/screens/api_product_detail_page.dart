@@ -142,7 +142,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
       final vd = ApiProduct.getVariantDiscountPercent(_selectedVariant!);
       if (vd != null && vd > 0) return vd;
     }
-    return widget.product.discountPercentField ?? widget.product.discountPercent;
+    return widget.product.discountPercentField;
   }
 
   bool get _effectiveIsAmountDiscount {
@@ -396,6 +396,10 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                         if (product.description != null && product.description!.trim().isNotEmpty) ...[
                           const SizedBox(height: 16),
                           _buildDescriptionCard(product.description!.trim()),
+                        ],
+                        if (product.additionalDetails.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          _buildAdditionalInfoCard(product.additionalDetails),
                         ],
                         const SizedBox(height: 16),
                         _buildReturnPolicyCard(product),
@@ -782,7 +786,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.palmtree, size: 16, color: Color(0xFFD97706)),
+                  const Icon(LucideIcons.palmtree, size: 16, color: AppTheme.primaryDark),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -888,7 +892,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
+                              color: AppTheme.softPeach,
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: const Color(0xFFFDE68A)),
                             ),
@@ -1233,6 +1237,74 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
     );
   }
 
+  Widget _buildAdditionalInfoCard(List<Map<String, String>> details) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(LucideIcons.listChecks, size: 16, color: AppTheme.primaryBlue),
+              SizedBox(width: 8),
+              Text(
+                'Additional Information',
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...details.map((item) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      item['title'] ?? '',
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      item['content'] ?? '',
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   // ═══════════════════════════════════════════════════════════════════
   // 6. RETURN & REFUND POLICY
   // ═══════════════════════════════════════════════════════════════════
@@ -1243,10 +1315,10 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
     final isNonReturnable = !policy.isReturnable;
     final iconColor = isNonReturnable
         ? const Color(0xFFE11D48)
-        : (policy.isExchangeOnly ? const Color(0xFFD97706) : AppTheme.primaryBlue);
+        : (policy.isExchangeOnly ? AppTheme.primaryDark : AppTheme.primaryBlue);
     final iconBgColor = isNonReturnable
         ? const Color(0xFFFFE4E6)
-        : (policy.isExchangeOnly ? const Color(0xFFFEF3C7) : AppTheme.skyBlue);
+        : (policy.isExchangeOnly ? AppTheme.softPeach : AppTheme.skyBlue);
     final cardIcon = isNonReturnable
         ? LucideIcons.shieldAlert
         : (policy.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);
@@ -1300,7 +1372,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
+                              color: AppTheme.softPeach,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(
@@ -1767,7 +1839,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                       child: SizedBox(
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: (!inStock || isAdding || widget.shop.isVacationMode)
+                          onPressed: (!inStock || isAdding || widget.shop.isVacationMode || !widget.shop.isOpen)
                               ? null
                               : () async {
                                   HapticFeedback.mediumImpact();
@@ -1801,8 +1873,8 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: widget.shop.isVacationMode
-                                ? const Color(0xFF9CA3AF)
+                            backgroundColor: (widget.shop.isVacationMode || !widget.shop.isOpen)
+                                ? AppTheme.textTertiary
                                 : (inCart ? AppTheme.successGreen : AppTheme.primaryBlue),
                             foregroundColor: AppTheme.white,
                             disabledBackgroundColor: AppTheme.bgTertiary,
@@ -1834,11 +1906,13 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                                       child: Text(
                                         widget.shop.isVacationMode
                                             ? 'Store on Vacation • Orders Paused'
-                                            : (!inStock
-                                                ? 'Out of Stock'
-                                                : (inCart
-                                                    ? 'View Cart'
-                                                    : 'Add to Cart • ₹$buttonPrice')),
+                                            : (!widget.shop.isOpen
+                                                ? 'Store Closed'
+                                                : (!inStock
+                                                    ? 'Out of Stock'
+                                                    : (inCart
+                                                        ? 'View Cart'
+                                                        : 'Add to Cart • ₹$buttonPrice'))),
                                         style: const TextStyle(
                                           fontFamily: 'Outfit',
                                           fontSize: 14.5,

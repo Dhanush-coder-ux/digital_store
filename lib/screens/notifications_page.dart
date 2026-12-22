@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:animate_do/animate_do.dart';
@@ -6,7 +7,6 @@ import '../core/auth/auth_provider.dart';
 import '../l10n/app_translations.dart';
 import '../models/providers.dart';
 import '../theme/app_theme.dart';
-import '../theme/app_constants.dart';
 import 'my_orders_page.dart';
 import 'my_return_requests_page.dart';
 
@@ -299,39 +299,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: FadeIn(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                LucideIcons.bellOff,
-                size: 40,
-                color: AppTheme.primaryBlue,
-              ),
-            ),
-            const SizedBox(height: AppTheme.xl),
-            Text(
-              context.tr('no_notifications_title'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: AppTheme.xs),
-            Text(
-              context.tr('no_notifications_sub'),
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildEmptyState() => EmptyStateWidget(
+    art: EmptyArt.bell,
+    title: context.tr('no_notifications_title'),
+    subtitle: context.tr('no_notifications_sub'),
+  );
 }

@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:ui';
@@ -401,38 +402,11 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
     );
   }
 
-  Widget _buildEmptyProductState() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppTheme.xxxl),
-      child: Center(
-        child: Column(
-          children: [
-            Icon(LucideIcons.searchX,
-                size: 48, color: AppTheme.textTertiary),
-            const SizedBox(height: AppTheme.lg),
-            Text(
-              'No products found',
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppTheme.sm),
-            Text(
-              'Try a different search or category',
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                color: AppTheme.textTertiary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildEmptyProductState() => const EmptyStateWidget(
+    art: EmptyArt.search,
+    title: 'No products found',
+    subtitle: 'Try a different search or category.',
+  );
 
   // ── Top Rating Summary Banner ──────────────────────────────────────────
 
@@ -838,7 +812,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.messageSquare, color: AppTheme.textTertiary, size: 36),
+                        const EmptyIllustration(EmptyArt.review, height: 86),
                         const SizedBox(height: 8),
                         const Text(
                           'No reviews yet',
@@ -1555,7 +1529,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
         children: [
           Row(
             children: const [
-              Icon(LucideIcons.palmtree, color: Color(0xFFD97706), size: 16),
+              Icon(LucideIcons.palmtree, color: AppTheme.primaryDark, size: 16),
               SizedBox(width: 6),
               Text(
                 'Store on Vacation • Orders Paused',
@@ -1582,7 +1556,7 @@ class _ShopDetailsPageState extends State<ShopDetailsPage> {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Icon(LucideIcons.calendar, size: 12, color: Color(0xFFD97706)),
+                const Icon(LucideIcons.calendar, size: 12, color: AppTheme.primaryDark),
                 const SizedBox(width: 4),
                 Text(
                   'Expected to resume: ${date.trim()}',

@@ -618,70 +618,17 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
     );
   }
 
-  Widget _buildNoResultsState(SearchProvider search) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.searchX, size: 30, color: AppTheme.primaryBlue),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No matches found for "${search.query}"',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'We couldn\'t find any stores or items. Try searching for generic items like milk, bread, cake, or groceries.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                color: AppTheme.textSecondary,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () {
-                _searchController.clear();
-                search.clearResults();
-                if (mounted) setState(() {});
-              },
-              icon: const Icon(LucideIcons.rotateCcw, size: 14),
-              label: const Text('Clear Search'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryBlue,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                textStyle: const TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildNoResultsState(SearchProvider search) => EmptyStateWidget(
+    art: EmptyArt.search,
+    title: 'No matches for "${search.query}"',
+    subtitle: 'Try a different product or store name.',
+    actionLabel: 'Clear search',
+    onAction: () {
+      _searchController.clear();
+      search.clearResults();
+      if (mounted) setState(() {});
+    },
+  );
 
   Widget _buildResults(SearchProvider search) {
     return Column(
@@ -829,7 +776,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
   Widget _buildShopResults(SearchProvider search) {
     if (search.shopResults.isEmpty) {
       return const EmptyStateWidget(
-        icon: LucideIcons.store,
+        art: EmptyArt.store,
         title: 'No shops found',
         subtitle: 'No shops sell items matching this query.',
       );
@@ -1025,7 +972,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
   Widget _buildProductResults(SearchProvider search) {
     if (search.productResults.isEmpty) {
       return const EmptyStateWidget(
-        icon: LucideIcons.package2,
+        art: EmptyArt.parcel,
         title: 'No products found',
         subtitle: 'No items match your search query.',
       );

@@ -173,7 +173,7 @@ class ReturnService {
   Future<List<ReturnRequestModel>?> getReturnRequestsByUser(
     String userId, {
     int limit = 100,
-    int offset = 1,
+    int offset = 0,
   }) async {
     final endpoints = [
       ApiConfig.returnRequestsByUser(userId),

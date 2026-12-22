@@ -70,7 +70,7 @@ class UserOrderProvider extends ChangeNotifier {
 
     _isLoading = true;
     _error = null;
-    _currentOffset = 1; // Used as page number
+    _currentOffset = 0;
     notifyListeners();
 
     try {
@@ -80,7 +80,7 @@ class UserOrderProvider extends ChangeNotifier {
       _orders = _parseOrderList(body);
       
       _hasMore = _orders.length >= limit;
-      _currentOffset++;
+      _currentOffset += _orders.length;
       _hasFetched = true;
     } catch (e) {
       _error = 'Failed to load orders.';
@@ -106,7 +106,7 @@ class UserOrderProvider extends ChangeNotifier {
       
       _orders.addAll(more);
       _hasMore = more.length >= limit;
-      _currentOffset++;
+      _currentOffset += more.length;
     } catch (e) {
       _error = 'Failed to load more orders.';
     } finally {
@@ -219,7 +219,7 @@ class UserOrderProvider extends ChangeNotifier {
       final body = await _service.fetchUserOrders(
         _userOrderLinks.first.userId,
         limit: orderIds.length,
-        offset: 1,
+        offset: 0,
       );
       _orders = _parseOrderList(body);
     } catch (e) {
@@ -235,7 +235,7 @@ class UserOrderProvider extends ChangeNotifier {
         final body = await _service.fetchUserOrders(
           links.first.userId,
           limit: _userOrderLinks.length,
-          offset: 1,
+          offset: 0,
         );
         _orders = _parseOrderList(body);
       } catch (_) {}

@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../theme/app_theme.dart';
@@ -113,15 +114,10 @@ class _SupportFaqPageState extends State<SupportFaqPage> {
           ),
           Expanded(
             child: filteredFaqs.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No results found.',
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        color: AppTheme.textSecondary,
-                        fontSize: 16,
-                      ),
-                    ),
+                ? const EmptyStateWidget(
+                    art: EmptyArt.search,
+                    title: 'No results found',
+                    subtitle: 'Try a different keyword.',
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.all(AppTheme.xl),

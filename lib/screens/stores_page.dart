@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -345,33 +346,20 @@ class _StoresPageState extends State<StoresPage> {
     );
   }
 
-  Widget _buildEmpty(ShopProvider sp) {
-    return RefreshIndicator(
-      onRefresh: () async => _loadShops(force: true),
-      color: AppTheme.primaryBlue,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.55,
-          child: Center(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Container(
-                width: 64, height: 64,
-                decoration: BoxDecoration(color: AppTheme.lightBlue, shape: BoxShape.circle),
-                child: const Icon(LucideIcons.store, size: 28, color: AppTheme.primaryBlue),
-              ),
-              const SizedBox(height: AppTheme.lg),
-              Text(_searchQuery.isNotEmpty ? 'No stores match your search' : 'No stores found',
-                style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: AppTheme.xs),
-              Text(
-                _searchQuery.isNotEmpty ? 'Try different keywords' : 'Pull down to refresh',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ]),
+  Widget _buildEmpty(ShopProvider sp) => RefreshIndicator(
+    onRefresh: () async => _loadShops(force: true),
+    child: CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: EmptyStateWidget(
+            art: _searchQuery.isNotEmpty ? EmptyArt.search : EmptyArt.store,
+            title: _searchQuery.isNotEmpty ? 'No stores match your search' : 'No stores found',
+            subtitle: _searchQuery.isNotEmpty ? 'Try different keywords' : 'Pull down to refresh',
           ),
         ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }

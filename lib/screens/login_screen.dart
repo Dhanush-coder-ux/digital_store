@@ -10,6 +10,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/auth/auth_provider.dart';
 import 'terms_of_service_page.dart';
+import 'shopiq_welcome.dart';
+import '../theme/app_theme.dart';
 
 enum _AuthStep { landing, email, otp }
 
@@ -127,145 +129,37 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF5),
+        backgroundColor: AppTheme.background,
         body: SafeArea(
-          child: switch (_step) {
-            _AuthStep.landing => _buildLandingView(),
-            _AuthStep.email => _buildEmailView(busy),
-            _AuthStep.otp => _buildOtpView(busy),
-          },
+          child: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 230),
+            switchInCurve: Curves.easeOutCubic,
+            child: _step == _AuthStep.landing
+                ? ShopiqWelcome(
+                    onSignIn: () => setState(() => _step = _AuthStep.email),
+                    footer: _buildTermsFooter(),
+                  )
+                : Center(
+                    key: ValueKey(_step),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: CustomScrollView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        slivers: [
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _step == _AuthStep.email
+                                ? _buildEmailView(busy)
+                                : _buildOtpView(busy),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildLandingView() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Spacer(flex: 2),
-          Center(
-            child: Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFD97706).withValues(alpha: 0.28),
-                    blurRadius: 22,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: const Icon(LucideIcons.shoppingBag, color: Colors.white, size: 38),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'ShopiQ',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 34,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF1F2937),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Your neighborhood digital stores,\ndelivered fast to your doorstep',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 15,
-              height: 1.45,
-              color: const Color(0xFF6B7280),
-            ),
-          ),
-          const SizedBox(height: 36),
-          _buildHighlightRow(
-            LucideIcons.store,
-            'Discover nearby local stores',
-            'Browse real-time stock from trusted shops around you',
-          ),
-          const SizedBox(height: 14),
-          _buildHighlightRow(
-            LucideIcons.shieldCheck,
-            'Quick passwordless sign in',
-            'Sign in securely with just your email and a one-time code',
-          ),
-          const Spacer(flex: 3),
-          ElevatedButton(
-            onPressed: () => setState(() => _step = _AuthStep.email),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD97706),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              elevation: 0,
-            ),
-            child: Text(
-              'Sign In',
-              style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _buildTermsFooter(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHighlightRow(IconData icon, String title, String subtitle) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF3E8D2)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 20, color: const Color(0xFFD97706)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.outfit(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1F2937),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.outfit(
-                    fontSize: 12.5,
-                    color: const Color(0xFF6B7280),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -280,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
             alignment: Alignment.centerLeft,
             child: IconButton(
               onPressed: busy ? null : () => setState(() => _step = _AuthStep.landing),
-              icon: const Icon(LucideIcons.arrowLeft, color: Color(0xFF1F2937)),
+              icon: const Icon(LucideIcons.arrowLeft, color: AppTheme.primaryText),
             ),
           ),
           const SizedBox(height: 16),
@@ -289,13 +183,13 @@ class _LoginScreenState extends State<LoginScreen> {
             style: GoogleFonts.outfit(
               fontSize: 26,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF1F2937),
+              color: AppTheme.primaryText,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             "We'll send a one-time verification code to sign you in.",
-            style: GoogleFonts.outfit(fontSize: 14, color: const Color(0xFF6B7280)),
+            style: GoogleFonts.outfit(fontSize: 14, color: AppTheme.secondaryText),
           ),
           const SizedBox(height: 28),
           _buildField(
@@ -309,8 +203,8 @@ class _LoginScreenState extends State<LoginScreen> {
           ElevatedButton(
             onPressed: busy ? null : _handleSendOtp,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD97706),
-              foregroundColor: Colors.white,
+              backgroundColor: AppTheme.primary,
+              foregroundColor: AppTheme.primaryText,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               elevation: 0,
@@ -319,7 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryText),
                   )
                 : Text(
                     'Send OTP',
@@ -341,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
             alignment: Alignment.centerLeft,
             child: IconButton(
               onPressed: busy ? null : () => setState(() => _step = _AuthStep.email),
-              icon: const Icon(LucideIcons.arrowLeft, color: Color(0xFF1F2937)),
+              icon: const Icon(LucideIcons.arrowLeft, color: AppTheme.primaryText),
             ),
           ),
           const SizedBox(height: 16),
@@ -350,7 +244,7 @@ class _LoginScreenState extends State<LoginScreen> {
             style: GoogleFonts.outfit(
               fontSize: 26,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF1F2937),
+              color: AppTheme.primaryText,
             ),
           ),
           const SizedBox(height: 6),
@@ -359,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Expanded(
                 child: Text(
                   'Enter the code sent to ${_emailCtrl.text.trim()}',
-                  style: GoogleFonts.outfit(fontSize: 14, color: const Color(0xFF6B7280)),
+                  style: GoogleFonts.outfit(fontSize: 14, color: AppTheme.secondaryText),
                 ),
               ),
               TextButton(
@@ -369,7 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: GoogleFonts.outfit(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFFD97706),
+                    color: AppTheme.primaryDark,
                   ),
                 ),
               ),
@@ -393,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFFD97706),
+                  color: AppTheme.primaryDark,
                 ),
               ),
             ),
@@ -402,8 +296,8 @@ class _LoginScreenState extends State<LoginScreen> {
           ElevatedButton(
             onPressed: busy ? null : _handleVerifyOtp,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD97706),
-              foregroundColor: Colors.white,
+              backgroundColor: AppTheme.primary,
+              foregroundColor: AppTheme.primaryText,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               elevation: 0,
@@ -412,7 +306,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryText),
                   )
                 : Text(
                     'Verify & Sign In',
@@ -435,25 +329,25 @@ class _LoginScreenState extends State<LoginScreen> {
       controller: controller,
       keyboardType: keyboardType,
       autofocus: autofocus,
-      style: GoogleFonts.outfit(fontSize: 15, color: const Color(0xFF111827)),
+      style: GoogleFonts.outfit(fontSize: 15, color: AppTheme.primaryText),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFF6B7280)),
-        prefixIcon: Icon(icon, size: 18, color: const Color(0xFF9CA3AF)),
+        labelStyle: GoogleFonts.outfit(fontSize: 13, color: AppTheme.secondaryText),
+        prefixIcon: Icon(icon, size: 18, color: AppTheme.textTertiary),
         filled: true,
         fillColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          borderSide: const BorderSide(color: AppTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          borderSide: const BorderSide(color: AppTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFD97706), width: 1.5),
+          borderSide: const BorderSide(color: AppTheme.primaryDark, width: 1.5),
         ),
       ),
     );
@@ -462,18 +356,18 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildTermsFooter() {
     return Text.rich(
       TextSpan(
-        style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF9CA3AF)),
+        style: GoogleFonts.outfit(fontSize: 12, color: AppTheme.secondaryText),
         children: [
           const TextSpan(text: 'By continuing, you agree to our '),
           TextSpan(
             text: 'Terms of Service',
-            style: const TextStyle(color: Color(0xFFD97706), fontWeight: FontWeight.w600),
+            style: const TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.w600),
             recognizer: _termsRecognizer,
           ),
           const TextSpan(text: ' and '),
           TextSpan(
             text: 'Privacy Policy',
-            style: const TextStyle(color: Color(0xFFD97706), fontWeight: FontWeight.w600),
+            style: const TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.w600),
             recognizer: _privacyRecognizer,
           ),
           const TextSpan(text: '.'),

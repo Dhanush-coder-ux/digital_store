@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 // lib/screens/categories_page.dart
 //
 // Blinkit & Zepto-inspired Categories Screen
@@ -188,59 +189,10 @@ class _CategoriesPageState extends State<CategoriesPage> {
               }).toList();
 
         if (filteredCategories.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppTheme.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: AppTheme.softPeach,
-                      borderRadius: BorderRadius.circular(32),
-                    ),
-                    child: const Icon(LucideIcons.searchX, color: AppTheme.primary, size: 30),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'No category matching "$_searchQuery"',
-                    style: const TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.primaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Try searching for fruits, vegetables, dairy, or bakery.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 13,
-                      color: AppTheme.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                    child: const Text(
-                      'Clear Search',
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          return EmptyStateWidget(
+            art: EmptyArt.search,
+            title: 'No category matching "$_searchQuery"',
+            subtitle: 'Try a different search term.',
           );
         }
 

@@ -32,12 +32,12 @@ class ReturnRequestPage extends StatefulWidget {
 
 class _ReturnRequestPageState extends State<ReturnRequestPage> {
   // Theme constants
-  static const Color _bg = Color(0xFFF8FAFC);
+  static const Color _bg = AppTheme.background;
   static const Color _surface = Colors.white;
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _textPrimary = Color(0xFF0F172A);
-  static const Color _textSecondary = Color(0xFF64748B);
-  static const Color _amber = Color(0xFFD97706);
+  static const Color _border = AppTheme.border;
+  static const Color _textPrimary = AppTheme.primaryText;
+  static const Color _textSecondary = AppTheme.secondaryText;
+  static const Color _amber = AppTheme.primaryDark;
   static const Color _error = Color(0xFFDC2626);
   static const Color _success = Color(0xFF16A34A);
 
@@ -448,7 +448,7 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
                       hintStyle: TextStyle(
                         fontFamily: 'Outfit',
                         fontSize: 13,
-                        color: Color(0xFF94A3B8),
+                        color: AppTheme.textTertiary,
                       ),
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
@@ -519,7 +519,7 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
                               hintStyle: TextStyle(
                                 fontFamily: 'Outfit',
                                 fontSize: 13,
-                                color: Color(0xFF94A3B8),
+                                color: AppTheme.textTertiary,
                               ),
                               isDense: true,
                               border: InputBorder.none,
@@ -616,7 +616,7 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppTheme.softPeach,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(LucideIcons.package, size: 18, color: _amber),
@@ -746,7 +746,7 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
                   child: Container(
                     width: 56,
                     height: 56,
-                    color: const Color(0xFFF1F5F9),
+                    color: AppTheme.bgSecondary,
                     child: (item.imageUrl != null && item.imageUrl!.isNotEmpty)
                         ? Image.network(
                             item.imageUrl!,
@@ -754,13 +754,13 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
                             errorBuilder: (_, __, ___) => const Icon(
                               LucideIcons.package,
                               size: 24,
-                              color: Color(0xFF94A3B8),
+                              color: AppTheme.textTertiary,
                             ),
                           )
                         : const Icon(
                             LucideIcons.package,
                             size: 24,
-                            color: Color(0xFF94A3B8),
+                            color: AppTheme.textTertiary,
                           ),
                   ),
                 ),
@@ -815,13 +815,13 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
           if (isSelected) ...[
             Container(
               decoration: const BoxDecoration(
-                color: Color(0xFFF8FAFC),
+                color: AppTheme.background,
                 borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(13),
                   bottomRight: Radius.circular(13),
                 ),
                 border: Border(
-                  top: BorderSide(color: Color(0xFFF1F5F9)),
+                  top: BorderSide(color: AppTheme.bgSecondary),
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -943,14 +943,14 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
         width: 32,
         height: 32,
         decoration: BoxDecoration(
-          color: enabled ? _surface : const Color(0xFFF1F5F9),
+          color: enabled ? _surface : AppTheme.bgSecondary,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: enabled ? _border : const Color(0xFFE2E8F0)),
+          border: Border.all(color: enabled ? _border : AppTheme.border),
         ),
         child: Icon(
           icon,
           size: 14,
-          color: enabled ? _textPrimary : const Color(0xFF94A3B8),
+          color: enabled ? _textPrimary : AppTheme.textTertiary,
         ),
       ),
     );
@@ -990,7 +990,7 @@ class _ReturnRequestPageState extends State<ReturnRequestPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7).withOpacity(0.4),
+        color: AppTheme.softPeach.withOpacity(0.4),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFFDE68A)),
       ),

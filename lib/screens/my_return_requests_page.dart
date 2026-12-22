@@ -1,3 +1,5 @@
+import '../core/widgets/empty_state.dart';
+import '../theme/app_theme.dart';
 // lib/screens/my_return_requests_page.dart
 //
 // Screen listing all return requests for the authenticated customer.
@@ -23,12 +25,12 @@ class MyReturnRequestsPage extends StatefulWidget {
 }
 
 class _MyReturnRequestsPageState extends State<MyReturnRequestsPage> {
-  static const Color _bg = Color(0xFFF8FAFC);
+  static const Color _bg = AppTheme.background;
   static const Color _surface = Colors.white;
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _textPrimary = Color(0xFF0F172A);
-  static const Color _textSecondary = Color(0xFF64748B);
-  static const Color _amber = Color(0xFFD97706);
+  static const Color _border = AppTheme.border;
+  static const Color _textPrimary = AppTheme.primaryText;
+  static const Color _textSecondary = AppTheme.secondaryText;
+  static const Color _amber = AppTheme.primaryDark;
   static const Color _error = Color(0xFFDC2626);
   static const Color _success = Color(0xFF16A34A);
 
@@ -241,7 +243,7 @@ class _MyReturnRequestsPageState extends State<MyReturnRequestsPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? _amber : const Color(0xFFF1F5F9),
+          color: isSelected ? _amber : AppTheme.bgSecondary,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -288,7 +290,7 @@ class _MyReturnRequestsPageState extends State<MyReturnRequestsPage> {
       badgeText = 'Rejected';
       badgeIcon = LucideIcons.x;
     } else {
-      badgeBg = const Color(0xFFFEF3C7);
+      badgeBg = AppTheme.softPeach;
       badgeBorder = const Color(0xFFFCD34D);
       badgeFg = _amber;
       badgeText = 'Pending Review';
@@ -432,46 +434,10 @@ class _MyReturnRequestsPageState extends State<MyReturnRequestsPage> {
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(LucideIcons.rotateCcw, size: 28, color: Color(0xFF94A3B8)),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'No Return Requests Found',
-            style: TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: _textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 40),
-            child: Text(
-              'Eligible delivered orders can be returned from the Order Details page.',
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                color: _textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState() => const EmptyStateWidget(
+    art: EmptyArt.parcel,
+    title: 'No return requests yet',
+    subtitle: 'Open a delivered order to request a return for an eligible item.',
+  );
 }
 

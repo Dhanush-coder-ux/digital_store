@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 // lib/screens/my_orders_page.dart
 //
 // Premium Flutter E-commerce My Orders experience.
@@ -432,13 +433,13 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: _buildEmptyState(
-              icon: LucideIcons.shoppingBag,
+              art: EmptyArt.parcel,
               title: 'No orders yet',
               message:
                   'Looks like you haven\'t placed any orders yet. Discover fresh local products now!',
               buttonLabel: 'Explore Stores',
               onButtonPressed: () {
-                MainScreen.pageIndexNotifier.value = 1;
+                MainScreen.pageIndexNotifier.value = 2;
                 Navigator.of(context).popUntil((route) => route.isFirst);
               },
             ),
@@ -460,7 +461,7 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: _buildEmptyState(
-              icon: LucideIcons.filterX,
+              art: EmptyArt.search,
               title: 'No $_selectedFilter orders',
               message:
                   'There are currently no orders in this category. Check other filters to view your history.',
@@ -1087,73 +1088,15 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
   }
 
   Widget _buildEmptyState({
-    required IconData icon,
+    required EmptyArt art,
     required String title,
     required String message,
     required String buttonLabel,
     required VoidCallback onButtonPressed,
-  }) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 72,
-          height: 72,
-          decoration: BoxDecoration(
-            color: _softAmber.withValues(alpha: 0.5),
-            shape: BoxShape.circle,
-            border: Border.all(color: _amber.withValues(alpha: 0.2)),
-          ),
-          child: Icon(icon, size: 30, color: _amber),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          title,
-          style: const TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: _textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          message,
-          style: const TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 13,
-            color: _textSecondary,
-            height: 1.4,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 42,
-          child: ElevatedButton(
-            onPressed: onButtonPressed,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _amber,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: Text(
-              buttonLabel,
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  }) => EmptyStateWidget(
+    art: art, title: title, subtitle: message,
+    actionLabel: buttonLabel, onAction: onButtonPressed,
+  );
 
   Widget _buildErrorState(String message) {
     return Center(

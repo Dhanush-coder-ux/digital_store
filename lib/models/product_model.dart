@@ -28,6 +28,7 @@ class ApiProduct {
   final String? gst;
   final Map<String, dynamic>? customFields;
   final Map<String, dynamic>? additionalInfos;
+  final List<Map<String, String>> additionalDetails;
   final dynamic returnPolicyField;
   final double? discountPercentField;
   final String? discountType;
@@ -57,6 +58,7 @@ class ApiProduct {
     this.gst,
     this.customFields,
     this.additionalInfos,
+    this.additionalDetails = const [],
     this.returnPolicyField,
     this.discountPercentField,
     this.discountType,
@@ -327,6 +329,17 @@ class ApiProduct {
       additionalInfos: productData['additional_infos'] is Map
           ? Map<String, dynamic>.from(productData['additional_infos'] as Map)
           : null,
+      additionalDetails: parseListOfMaps(
+        productData['additional_details'] ??
+            json['additional_details'] ??
+            (productData['custom_fields'] is Map ? productData['custom_fields']['additional_details'] : null),
+      )
+          .map((m) => {
+                'title': (m['title'] ?? m['field_name'] ?? m['key'] ?? '').toString().trim(),
+                'content': (m['content'] ?? m['value'] ?? '').toString().trim(),
+              })
+          .where((m) => m['title']!.isNotEmpty && m['content']!.isNotEmpty)
+          .toList(),
       returnPolicyField: productData['return_policy'] ??
           productData['refund_policy'] ??
           json['return_policy'] ??

@@ -83,16 +83,22 @@ class ShopService {
 
   Future<List<Map<String, dynamic>>> getShopAnnouncements(String shopId) async {
     final body = await _client.get(ApiConfig.shopAnnouncements(shopId), requiresAuth: true);
+    List<Map<String, dynamic>> raw = [];
     if (body is List) {
-      return body.whereType<Map<String, dynamic>>().toList();
-    }
-    if (body is Map<String, dynamic>) {
-      final data = body['data'];
+      raw = body.whereType<Map<String, dynamic>>().toList();
+    } else if (body is Map<String, dynamic>) {
+      final data = body['announcements'] ?? body['data'] ?? body['items'];
       if (data is List) {
-        return data.whereType<Map<String, dynamic>>().toList();
+        raw = data.whereType<Map<String, dynamic>>().toList();
       }
     }
-    return [];
+    return raw.map((a) {
+      final copy = Map<String, dynamic>.from(a);
+      if (copy['image_url'] != null) {
+        copy['image_url'] = ApiConfig.resolveMediaUrl(copy['image_url'].toString());
+      }
+      return copy;
+    }).toList();
   }
 
   // ── Parsers ────────────────────────────────────────────────────────

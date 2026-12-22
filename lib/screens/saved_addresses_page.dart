@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 // lib/screens/saved_addresses_page.dart
 //
 // Saved Addresses page — backed by the DigitalStore User Profile API.
@@ -142,25 +143,10 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                   ),
                   const SizedBox(height: 16),
                   if (addresses.isEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
-                        child: Column(
-                          children: [
-                            Icon(LucideIcons.mapPin, size: 48, color: Colors.grey.shade300),
-                            const SizedBox(height: 16),
-                            Text(
-                              "No saved addresses yet.",
-                              style: GoogleFonts.outfit(color: Colors.grey),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              "Add an address to get started",
-                              style: GoogleFonts.outfit(color: Colors.grey.shade400, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
+                    const EmptyStateWidget(
+                      art: EmptyArt.pin,
+                      title: 'No saved addresses yet',
+                      subtitle: 'Add a delivery address to get started.',
                     )
                   else
                     ...List.generate(addresses.length, (index) {

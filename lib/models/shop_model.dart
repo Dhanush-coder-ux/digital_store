@@ -166,7 +166,9 @@ class Shop {
 
     // Verified Status extraction
     bool? parsedVerified;
-    if (json['is_verified'] is bool) {
+    if (json['has_verified_badge'] is bool) {
+      parsedVerified = json['has_verified_badge'] as bool;
+    } else if (json['is_verified'] is bool) {
       parsedVerified = json['is_verified'] as bool;
     } else if (json['isVerified'] is bool) {
       parsedVerified = json['isVerified'] as bool;
@@ -463,14 +465,65 @@ class Shop {
         return true;
       }
     }
-    if (isGstRegistered) return true;
-    return true; // Default in digital store marketplace context: all onboarded shops are verified
+    return false;
   }
 
-  /// Whether shop is currently open and accepting orders
+  /// Whether shop is currently open and accepting orders (in user's local timezone)
   bool get isOpen {
     if (isVacationMode) return false;
-    return visibleOnline;
+    if (!visibleOnline) return false;
+    if (operatingHours.isEmpty) return true;
+
+    const weekdays = [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+      'sunday',
+    ];
+    final now = DateTime.now();
+    final todayName = weekdays[now.weekday - 1];
+    Map<String, dynamic>? todaySched;
+    for (final h in operatingHours) {
+      final d = (h['day'] ?? h['day_of_week'] ?? '').toString().trim().toLowerCase();
+      if (d == todayName || d.startsWith(todayName.substring(0, 3))) {
+        todaySched = h;
+        break;
+      }
+    }
+    if (todaySched == null) return true;
+    if (todaySched['is_closed'] == true || todaySched['is_open'] == false) {
+      return false;
+    }
+
+    int? parseMinutes(dynamic raw) {
+      if (raw == null) return null;
+      final s = raw.toString().trim().toUpperCase();
+      if (s.isEmpty) return null;
+      final isPm = s.endsWith('PM');
+      final isAm = s.endsWith('AM');
+      final cleaned = s.replaceAll(RegExp(r'\s*(AM|PM)$'), '').trim();
+      final parts = cleaned.split(':');
+      if (parts.length < 2) return null;
+      var hour = int.tryParse(parts[0].trim());
+      final minute = int.tryParse(parts[1].trim());
+      if (hour == null || minute == null) return null;
+      if (isPm && hour < 12) hour += 12;
+      if (isAm && hour == 12) hour = 0;
+      return hour * 60 + minute;
+    }
+
+    final openMins = parseMinutes(todaySched['open_time'] ?? todaySched['open']);
+    final closeMins = parseMinutes(todaySched['close_time'] ?? todaySched['close']);
+    if (openMins == null || closeMins == null) return true;
+
+    final nowMins = now.hour * 60 + now.minute;
+    if (closeMins >= openMins) {
+      return nowMins >= openMins && nowMins <= closeMins;
+    }
+    return nowMins >= openMins || nowMins <= closeMins;
   }
 
   Map<String, dynamic> toJson() => {

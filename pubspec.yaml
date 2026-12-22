@@ -68,6 +68,7 @@ dependencies:
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   flutter_markdown: ^0.7.7+1
+  lottie: 3.3.2
 
 dev_dependencies:
   flutter_test:
@@ -93,6 +94,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/motion/
     - assets/legal/
     - assets/Vivid S-Cart Shopping Icon.png
 

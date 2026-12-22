@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 // lib/screens/api_shop_details_page.dart
 //
 // Redesigned Digital Storefront — Premium, Production-Ready Mobile Shopping UX
@@ -709,14 +710,14 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                 Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: AppTheme.softPeach,
                     shape: BoxShape.circle,
                     border: Border.all(color: const Color(0xFFFCD34D)),
                   ),
                   child: const Icon(
                     LucideIcons.palmtree,
                     size: 18,
-                    color: Color(0xFFD97706),
+                    color: AppTheme.primaryDark,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -798,7 +799,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Icon(LucideIcons.calendar, size: 14, color: Color(0xFFD97706)),
+                  const Icon(LucideIcons.calendar, size: 14, color: AppTheme.primaryDark),
                   const SizedBox(width: 6),
                   Text(
                     'Expected to resume on: ${resumeDate.trim()}',
@@ -1252,7 +1253,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: AppTheme.background,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: _borderSubtle),
             ),
@@ -1700,7 +1701,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
           errorBuilder: (_, __, ___) => Container(
             width: width,
             height: height,
-            color: const Color(0xFFFEF3C7),
+            color: AppTheme.softPeach,
             child: const Center(child: Icon(LucideIcons.image, size: 24, color: Color(0xFFB45309))),
           ),
         );
@@ -1708,7 +1709,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
         return Container(
           width: width,
           height: height,
-          color: const Color(0xFFFEF3C7),
+          color: AppTheme.softPeach,
           child: const Center(child: Icon(LucideIcons.image, size: 24, color: Color(0xFFB45309))),
         );
       }
@@ -1733,7 +1734,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
       errorWidget: (_, __, ___) => Container(
         width: width,
         height: height,
-        color: const Color(0xFFFEF3C7),
+        color: AppTheme.softPeach,
         child: const Center(child: Icon(LucideIcons.image, size: 24, color: Color(0xFFB45309))),
       ),
     );
@@ -1997,7 +1998,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: AppTheme.softPeach,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -2045,7 +2046,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                         decoration: BoxDecoration(
                           color: const Color(0xFFF3F4F6),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                          border: Border.all(color: AppTheme.border),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2237,34 +2238,13 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
     );
   }
 
-  SliverToBoxAdapter _buildEmptyState() {
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
-        child: Center(
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(color: _bgWarm, shape: BoxShape.circle),
-                child: const Icon(LucideIcons.shoppingBag, size: 32, color: _textTertiary),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                _searchQuery.isNotEmpty ? 'No products match "$_searchQuery"' : 'No products available',
-                style: const TextStyle(fontFamily: 'Outfit', fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Try selecting a different category or search term',
-                style: TextStyle(fontFamily: 'Outfit', fontSize: 13, color: _textSecondary),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  SliverToBoxAdapter _buildEmptyState() => SliverToBoxAdapter(
+    child: EmptyStateWidget(
+      art: _searchQuery.isEmpty ? EmptyArt.parcel : EmptyArt.search,
+      title: _searchQuery.isNotEmpty ? 'No products match "$_searchQuery"' : 'No products available',
+      subtitle: 'Try a different category or search term.',
+    ),
+  );
 
   // ── Variant Picker Bottom Sheet ────────────────────────────────────
 
@@ -2415,7 +2395,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: (isAdding || shop.isVacationMode)
+                      onPressed: (isAdding || shop.isVacationMode || !shop.isOpen)
                           ? null
                           : () async {
                               await context.read<ApiCartProvider>().addItem(
@@ -2435,10 +2415,10 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: shop.isVacationMode ? const Color(0xFF9CA3AF) : _accent,
+                        backgroundColor: (shop.isVacationMode || !shop.isOpen) ? AppTheme.textTertiary : _accent,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: const Color(0xFFE5E7EB),
-                        disabledForegroundColor: const Color(0xFF9CA3AF),
+                        disabledBackgroundColor: AppTheme.border,
+                        disabledForegroundColor: AppTheme.textTertiary,
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -2451,7 +2431,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                           : Text(
                               shop.isVacationMode
                                   ? 'Store on Vacation • Orders Paused'
-                                  : 'Add to Cart',
+                                  : (!shop.isOpen ? 'Store Closed' : 'Add to Cart'),
                               style: const TextStyle(fontFamily: 'Outfit', fontSize: 15, fontWeight: FontWeight.w700),
                             ),
                     ),
@@ -2874,7 +2854,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.messageSquare, color: _textTertiary, size: 36),
+                        const EmptyIllustration(EmptyArt.review, height: 86),
                         const SizedBox(height: 8),
                         const Text(
                           'No reviews yet',
@@ -3352,7 +3332,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                 decoration: BoxDecoration(
                   gradient: isVacation
                       ? const LinearGradient(
-                          colors: [Color(0xFF6B7280), Color(0xFF4B5563)],
+                          colors: [AppTheme.secondaryText, Color(0xFF4B5563)],
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
                         )
@@ -4159,12 +4139,12 @@ class _QuickAddButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFFF3F4F6),
             borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            border: Border.all(color: AppTheme.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: const [
-              Icon(LucideIcons.pauseCircle, size: 12, color: Color(0xFF9CA3AF)),
+              Icon(LucideIcons.pauseCircle, size: 12, color: AppTheme.textTertiary),
               SizedBox(width: 4),
               Text(
                 'Paused',
@@ -4172,7 +4152,7 @@ class _QuickAddButton extends StatelessWidget {
                   fontFamily: 'Outfit',
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B7280),
+                  color: AppTheme.secondaryText,
                 ),
               ),
             ],
@@ -4269,8 +4249,9 @@ class _QuickAddButton extends StatelessWidget {
           );
         }
 
+        final bool storeUnavailable = shop.isVacationMode || !shop.isOpen;
         return GestureDetector(
-          onTap: isAdding
+          onTap: (isAdding || storeUnavailable)
               ? null
               : () {
                   if (hasVariants) {
@@ -4282,7 +4263,7 @@ class _QuickAddButton extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: AppTheme.primaryBlue,
+              color: storeUnavailable ? AppTheme.textTertiary : AppTheme.primaryBlue,
               borderRadius: BorderRadius.circular(7),
             ),
             child: isAdding
@@ -4292,7 +4273,9 @@ class _QuickAddButton extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 1.5, color: Colors.white),
                   )
                 : Text(
-                    hasVariants ? 'Options' : '+ Add',
+                    shop.isVacationMode
+                        ? 'Vacation'
+                        : (!shop.isOpen ? 'Closed' : (hasVariants ? 'Options' : '+ Add')),
                     style: const TextStyle(
                       fontFamily: 'Outfit',
                       fontSize: 11.5,
@@ -4340,7 +4323,7 @@ class _CartBadgeButton extends StatelessWidget {
             margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: isVacation ? const Color(0xFF6B7280) : AppTheme.primaryBlue,
+              color: isVacation ? AppTheme.secondaryText : AppTheme.primaryBlue,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(

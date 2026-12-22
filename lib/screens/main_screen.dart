@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../widgets/custom_bottom_bar.dart';
+import '../widgets/shop_tab_stack.dart';
 import '../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../models/providers.dart';
@@ -13,11 +14,9 @@ import '../core/auth/auth_provider.dart';
 import '../l10n/app_translations.dart';
 import '../widgets/location_bottom_sheet.dart';
 import 'home_page.dart';
-import 'api_checkout_page.dart';
 import 'cart_page.dart';
 import 'categories_page.dart';
 import 'stores_page.dart';
-import 'search_page.dart';
 import 'profile_page.dart';
 
 class MainScreen extends StatefulWidget {
@@ -43,20 +42,24 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+    MainScreen.pageIndexNotifier.value = 0;
     MainScreen.pageIndexNotifier.addListener(_onPageIndexChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
       final authProvider = context.read<AuthProvider>();
       final userId = authProvider.userId;
 
       if (userId != null) {
         // Fetch profile first so we can check existing addresses
         await context.read<ProfileProvider>().fetchProfile(userId);
+        if (!mounted) return;
         context.read<FavoritesApiProvider>().fetchFavorites(userId);
       }
 
       final locProvider = context.read<LocationProvider>();
       if (!locProvider.isManualLocation) {
         final locationAddress = await locProvider.requestLocationAndGeocode();
+        if (!mounted) return;
 
         if (locationAddress != null && userId != null) {
           final profile = context.read<ProfileProvider>();
@@ -89,14 +92,16 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _onPageIndexChanged() {
-    setState(() {
-      _currentIndex = MainScreen.pageIndexNotifier.value;
-    });
+    final next = MainScreen.pageIndexNotifier.value;
+    if (next == _currentIndex || next < 0 || next >= _screens.length) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _currentIndex = next);
   }
 
   @override
   void dispose() {
     MainScreen.pageIndexNotifier.removeListener(_onPageIndexChanged);
+
     super.dispose();
   }
 
@@ -106,10 +111,7 @@ class _MainScreenState extends State<MainScreen> {
       backgroundColor: AppTheme.bgPrimary,
       body: Stack(
         children: [
-          IndexedStack(
-            index: _currentIndex,
-            children: _screens,
-          ),
+          ShopTabStack(index: _currentIndex, screens: _screens),
           _buildFloatingCartBar(context),
         ],
       ),
@@ -144,7 +146,9 @@ class _MainScreenState extends State<MainScreen> {
           right: 16,
           bottom: 16,
           child: FadeInUp(
-            duration: const Duration(milliseconds: 300),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
             child: GestureDetector(
               onTap: () {
                 MainScreen.pageIndexNotifier.value = 3;
@@ -154,10 +158,10 @@ class _MainScreenState extends State<MainScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   gradient: AppTheme.primaryGradient,
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXxl),
                   boxShadow: [
                     BoxShadow(
-                      color: AppTheme.primary.withValues(alpha: 0.35),
+                      color: AppTheme.primary.withValues(alpha: 0.18),
                       blurRadius: 14,
                       offset: const Offset(0, 4),
                     ),

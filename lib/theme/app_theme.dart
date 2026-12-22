@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -151,6 +152,54 @@ class AppTheme {
         brightness: Brightness.light,
       ),
       scaffoldBackgroundColor: background,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 70,
+        backgroundColor: surface,
+        elevation: 0,
+        indicatorColor: softPeach,
+        surfaceTintColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? primaryDark : secondaryText,
+        )),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final active = states.contains(WidgetState.selected);
+          return GoogleFonts.outfit(
+            fontSize: 11.5,
+            color: active ? primaryDark : secondaryText,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+          );
+        }),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: primaryText,
+          minimumSize: const Size(48, 50),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusXl)),
+          textStyle: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: softPeach,
+        contentTextStyle: GoogleFonts.outfit(color: primaryText, fontWeight: FontWeight.w500),
+        actionTextColor: primaryText,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusXl)),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: primaryDark),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: primaryDark, selectionColor: Color(0x55F28C28), selectionHandleColor: primaryDark,
+      ),
       textTheme: GoogleFonts.outfitTextTheme().copyWith(
         displayLarge:  GoogleFonts.outfit(fontSize: 40, fontWeight: FontWeight.w700, color: primaryText, letterSpacing: -1),
         displayMedium: GoogleFonts.outfit(fontSize: 34, fontWeight: FontWeight.w700, color: primaryText),
@@ -191,7 +240,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: white,
+          foregroundColor: primaryText,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: lg, vertical: md),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusLg)),
@@ -200,7 +249,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: primary,
+          foregroundColor: primaryDark,
           side: const BorderSide(color: primary),
           padding: const EdgeInsets.symmetric(horizontal: lg, vertical: md),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusLg)),
@@ -209,7 +258,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: primary,
+          foregroundColor: primaryDark,
           padding: const EdgeInsets.symmetric(horizontal: md, vertical: xs),
           textStyle: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w600),
         ),

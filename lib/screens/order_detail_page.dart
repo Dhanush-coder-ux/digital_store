@@ -1845,10 +1845,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         : (policyInfo.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);
     final iconColor = isNonReturnable
         ? const Color(0xFFE11D48)
-        : (policyInfo.isExchangeOnly ? const Color(0xFFD97706) : _info);
+        : (policyInfo.isExchangeOnly ? AppTheme.primaryDark : _info);
     final iconBgColor = isNonReturnable
         ? const Color(0xFFFFE4E6)
-        : (policyInfo.isExchangeOnly ? const Color(0xFFFEF3C7) : _infoBg);
+        : (policyInfo.isExchangeOnly ? AppTheme.softPeach : _infoBg);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1966,7 +1966,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF3C7),
+                                    color: AppTheme.softPeach,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: const Text(

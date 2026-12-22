@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 // lib/screens/favorites_page.dart
 //
 // Favorites page — backed by DigitalStore User API via FavoritesApiProvider.
@@ -145,7 +146,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 alignment: Alignment.center,
                 child: _buildEmptyState(
                   context,
-                  icon: LucideIcons.store,
+                  art: EmptyArt.store,
                   title: 'No favourite stores yet',
                   subtitle: 'Tap the heart on any store to save it here',
                 ),
@@ -315,7 +316,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 alignment: Alignment.center,
                 child: _buildEmptyState(
                   context,
-                  icon: LucideIcons.heart,
+                  art: EmptyArt.heart,
                   title: 'No favourite products yet',
                   subtitle: 'Tap the heart on any product to save it here',
                 ),
@@ -497,35 +498,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
 
   Widget _buildEmptyState(
     BuildContext context, {
-    required IconData icon,
+    required EmptyArt art,
     required String title,
     required String subtitle,
-  }) {
-    return Center(
-      child: FadeIn(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 36, color: AppTheme.primaryBlue),
-            ),
-            const SizedBox(height: AppTheme.lg),
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: AppTheme.xs),
-            Text(
-              subtitle,
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  }) => EmptyStateWidget(art: art, title: title, subtitle: subtitle);
 }

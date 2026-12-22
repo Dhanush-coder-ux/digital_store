@@ -1,3 +1,4 @@
+import '../core/widgets/empty_state.dart';
 // lib/screens/api_checkout_page.dart
 //
 // Premium Flutter Cart & Checkout Screen — Light, Interactive, Production-Ready
@@ -388,7 +389,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
               ),
             ],
           ),
-          backgroundColor: const Color(0xFFD97706),
+          backgroundColor: AppTheme.primaryDark,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 4),
         ),
@@ -702,75 +703,19 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     );
   }
 
-  Widget _buildEmptyCart() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _amberLight,
-                border: Border.all(color: _amberBorder),
-              ),
-              child: const Icon(LucideIcons.shoppingBag, size: 38, color: _amberPrimary),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Your cart is empty',
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: _textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Add items from your favorite store to proceed with order checkout.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13.5,
-                color: _textSecondary,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: () {
-                if (widget.isTab) {
-                  MainScreen.pageIndexNotifier.value = 0;
-                } else {
-                  Navigator.pop(context);
-                }
-              },
-              icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: const Text('Start Shopping'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _amberPrimary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                textStyle: const TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildEmptyCart() => EmptyStateWidget(
+    art: EmptyArt.bag,
+    title: 'Your cart is empty',
+    subtitle: 'Add items from a local store to continue to checkout.',
+    actionLabel: 'Start shopping',
+    onAction: () {
+      if (widget.isTab) {
+        MainScreen.pageIndexNotifier.value = 0;
+      } else {
+        Navigator.pop(context);
+      }
+    },
+  );
 
   // ── Content Scroll View ─────────────────────────────────────────────
 
@@ -1457,13 +1402,13 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: AppTheme.softPeach,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFFFDE68A)),
       ),
       child: Row(
         children: [
-          const Icon(LucideIcons.alertCircle, size: 14, color: Color(0xFFD97706)),
+          const Icon(LucideIcons.alertCircle, size: 14, color: AppTheme.primaryDark),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -1957,16 +1902,10 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
               const Divider(height: 1, color: _borderSubtle),
               Flexible(
                 child: addresses.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Text(
-                          'No saved addresses yet',
-                          style: TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 14,
-                            color: _textSecondary,
-                          ),
-                        ),
+                    ? const EmptyStateWidget(
+                        art: EmptyArt.pin,
+                        title: 'No saved addresses yet',
+                        subtitle: 'Add an address to get started.',
                       )
                     : ListView.separated(
                         shrinkWrap: true,
@@ -2384,11 +2323,11 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
               children: [
                 const Text(
                   'Min. Order Required',
-                  style: TextStyle(fontFamily: 'Outfit', fontSize: 12, color: Color(0xFFD97706)),
+                  style: TextStyle(fontFamily: 'Outfit', fontSize: 12, color: AppTheme.primaryDark),
                 ),
                 Text(
                   '₹${selectedOption.minOrderAmount.toStringAsFixed(0)}',
-                  style: const TextStyle(fontFamily: 'Outfit', fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFD97706)),
+                  style: const TextStyle(fontFamily: 'Outfit', fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primaryDark),
                 ),
               ],
             ),
@@ -2462,10 +2401,10 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
         : (policyInfo.isExchangeOnly ? LucideIcons.refreshCw : LucideIcons.shieldCheck);
     final badgeColor = isNonReturnable
         ? const Color(0xFFE11D48)
-        : (policyInfo.isExchangeOnly ? const Color(0xFFD97706) : _amberPrimary);
+        : (policyInfo.isExchangeOnly ? AppTheme.primaryDark : _amberPrimary);
     final badgeBg = isNonReturnable
         ? const Color(0xFFFFE4E6)
-        : (policyInfo.isExchangeOnly ? const Color(0xFFFEF3C7) : _amberLight);
+        : (policyInfo.isExchangeOnly ? AppTheme.softPeach : _amberLight);
     final badgeBorder = isNonReturnable
         ? const Color(0xFFFECDD3)
         : (policyInfo.isExchangeOnly ? const Color(0xFFFDE68A) : _amberBorder);
@@ -2647,9 +2586,9 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                     : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isBelowMinOrder
-                      ? const Color(0xFFD97706)
+                      ? AppTheme.primaryDark
                       : (isMissingAddress
-                          ? const Color(0xFFD97706)
+                          ? AppTheme.primaryDark
                           : (isOutsideRadius || noDeliveryAvailable ? _errorRed : _amberPrimary)),
                   foregroundColor: Colors.white,
                   disabledBackgroundColor: _borderSubtle,
@@ -2852,7 +2791,7 @@ class _CartItemRow extends StatelessWidget {
                   fontFamily: 'Outfit',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF493629),
+                  color: AppTheme.primaryText,
                   height: 1.25,
                 ),
                 maxLines: 2,
@@ -2885,7 +2824,7 @@ class _CartItemRow extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 11,
-                    color: Color(0xFF8A7664),
+                    color: AppTheme.secondaryText,
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -2894,7 +2833,7 @@ class _CartItemRow extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 11,
-                    color: Color(0xFF8A7664),
+                    color: AppTheme.secondaryText,
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -2904,7 +2843,7 @@ class _CartItemRow extends StatelessWidget {
                     fontFamily: 'Outfit',
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF493629),
+                    color: AppTheme.primaryText,
                   ),
                 ),
               ] else ...[
@@ -2913,7 +2852,7 @@ class _CartItemRow extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 11.5,
-                    color: Color(0xFF8A7664),
+                    color: AppTheme.secondaryText,
                   ),
                 ),
               ],
@@ -2932,7 +2871,7 @@ class _CartItemRow extends StatelessWidget {
                 fontFamily: 'Outfit',
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF493629),
+                color: AppTheme.primaryText,
               ),
             ),
             const SizedBox(height: 6),
@@ -2962,7 +2901,7 @@ class _CartItemRow extends StatelessWidget {
                     child: Icon(
                       item.qty <= 1 ? LucideIcons.trash2 : LucideIcons.minus,
                       size: 13,
-                      color: item.qty <= 1 ? const Color(0xFFDC2626) : const Color(0xFF8A7664),
+                      color: item.qty <= 1 ? const Color(0xFFDC2626) : AppTheme.secondaryText,
                     ),
                   ),
                 ),
@@ -2974,7 +2913,7 @@ class _CartItemRow extends StatelessWidget {
                       fontFamily: 'Outfit',
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF493629),
+                      color: AppTheme.primaryText,
                     ),
                   ),
                 ),
@@ -3056,7 +2995,7 @@ class _LocalItemRow extends StatelessWidget {
                   fontFamily: 'Outfit',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF493629),
+                  color: AppTheme.primaryText,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -3068,7 +3007,7 @@ class _LocalItemRow extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 11,
-                    color: Color(0xFF8A7664),
+                    color: AppTheme.secondaryText,
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -3077,7 +3016,7 @@ class _LocalItemRow extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 11,
-                    color: Color(0xFF8A7664),
+                    color: AppTheme.secondaryText,
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -3087,7 +3026,7 @@ class _LocalItemRow extends StatelessWidget {
                     fontFamily: 'Outfit',
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF493629),
+                    color: AppTheme.primaryText,
                   ),
                 ),
               ] else ...[
@@ -3096,7 +3035,7 @@ class _LocalItemRow extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 11.5,
-                    color: Color(0xFF8A7664),
+                    color: AppTheme.secondaryText,
                   ),
                 ),
               ],
@@ -3110,7 +3049,7 @@ class _LocalItemRow extends StatelessWidget {
             fontFamily: 'Outfit',
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF493629),
+            color: AppTheme.primaryText,
           ),
         ),
       ],

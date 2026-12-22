@@ -452,8 +452,8 @@ class _ProfilePageState extends State<ProfilePage> {
             _buildListTile(
               context,
               icon: LucideIcons.rotateCcw,
-              iconBg: const Color(0xFFFEF3C7),
-              iconColor: const Color(0xFFD97706),
+              iconBg: AppTheme.softPeach,
+              iconColor: AppTheme.primaryDark,
               title: context.tr('return_requests'),
               subtitle: context.tr('return_requests_sub'),
               onTap: () => Navigator.push(
