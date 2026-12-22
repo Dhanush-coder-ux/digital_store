@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 import '../widgets/store_card.dart';
@@ -97,6 +97,28 @@ class _StoresPageState extends State<StoresPage> {
     );
   }
 
+  Widget _buildModePill(String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? AppTheme.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Outfit',
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: active ? Colors.white : AppTheme.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     return Container(
       color: AppTheme.white,
@@ -122,6 +144,28 @@ class _StoresPageState extends State<StoresPage> {
                   ),
                 ],
               )),
+              Consumer<ShopProvider>(
+                builder: (_, sp, __) => Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildModePill('Nearby', sp.locationMode == 'nearby', () {
+                        final loc = context.read<LocationProvider>();
+                        sp.setLocationMode('nearby', lat: loc.latitude, lng: loc.longitude);
+                      }),
+                      _buildModePill('All', sp.locationMode == 'all', () {
+                        final loc = context.read<LocationProvider>();
+                        sp.setLocationMode('all', lat: loc.latitude, lng: loc.longitude);
+                      }),
+                    ],
+                  ),
+                ),
+              ),
             ]),
           ),
           const SizedBox(height: AppTheme.md),
@@ -216,7 +260,7 @@ class _StoresPageState extends State<StoresPage> {
                   final shop = shops[index];
                   return StoreCard(
                     name: shop.name,
-                    imageUrl: shop.bannerUrl ?? shop.logoUrl ?? '',
+                    imageUrl: (shop.logoUrl != null && shop.logoUrl!.isNotEmpty) ? shop.logoUrl! : (shop.bannerUrl ?? ''),
                     shopId: shop.id,
                     time: shop.hasDelivery ? 'Delivery' : 'Pickup',
                     distance: shop.distance != null

@@ -19,6 +19,7 @@ class ShopProvider extends ChangeNotifier {
   bool _hasFetched = false;
   
   String _selectedDeliveryType = 'INSTANT';
+  String _locationMode = 'nearby'; // 'nearby' or 'all'
   double? _lastLat;
   double? _lastLng;
 
@@ -26,6 +27,7 @@ class ShopProvider extends ChangeNotifier {
 
   double? get lastLat => _lastLat;
   double? get lastLng => _lastLng;
+  String get locationMode => _locationMode;
 
   List<Shop> get shops => _shops;
   bool get isLoading => _isLoading;
@@ -34,6 +36,13 @@ class ShopProvider extends ChangeNotifier {
   bool get hasShops => _shops.isNotEmpty;
   ShopService get service => _service;
   String get selectedDeliveryType => _selectedDeliveryType;
+
+  void setLocationMode(String mode, {double? lat, double? lng}) {
+    if (_locationMode != mode) {
+      _locationMode = mode;
+      fetchAllShops(force: true, lat: lat ?? _lastLat, lng: lng ?? _lastLng);
+    }
+  }
 
   void setDeliveryType(String type, {double? lat, double? lng}) {
     if (_selectedDeliveryType != type) {
@@ -66,7 +75,12 @@ class ShopProvider extends ChangeNotifier {
       _lastLng = finalLng;
 
       if (kDebugMode) print('ShopProvider: Fetching all shops for ($finalLat, $finalLng)...');
-      _shops = await _service.fetchAllShops(lat: finalLat, lng: finalLng, deliveryType: deliveryType ?? _selectedDeliveryType);
+      _shops = await _service.fetchAllShops(
+        lat: finalLat,
+        lng: finalLng,
+        deliveryType: deliveryType ?? _selectedDeliveryType,
+        locationMode: _locationMode,
+      );
       if (kDebugMode) print('ShopProvider: Successfully fetched ${_shops.length} shops');
       _hasFetched = true;
     } on LocationPermissionException catch (e) {

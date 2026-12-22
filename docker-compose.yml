@@ -1,0 +1,20 @@
+services:
+  shopiq-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shopiq-digital-store
+    ports:
+      - "8085:8085"
+    volumes:
+      - .:/app
+      - pub-cache:/root/.pub-cache
+      - dart-tool:/app/.dart_tool
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: >
+      sh -c "flutter pub get && flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8085"
+
+volumes:
+  pub-cache:
+  dart-tool:

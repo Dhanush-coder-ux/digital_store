@@ -1,0 +1,3 @@
+
+
+flutter run --flavor dev --dart-define=APP_ENV=test-dev

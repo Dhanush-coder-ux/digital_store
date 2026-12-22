@@ -5,12 +5,54 @@
 //
 
 class ApiConfig {
-//   static String get baseIp => '192.168.68.104';
+  // Environment Configuration
+  static const String environment = String.fromEnvironment(
+    'APP_ENV',
+    defaultValue: 'dev',
+  );
 
-//   static String get gatewayBase => 'https://0a90-106-51-171-102.ngrok-free.app/api';
-  static String get gatewayBase => 'https://dev.gateway.inventq.in/api';
-//   static String get gatewayBase => 'https://gateway.inventq.in/api';
-  static String get baseIp => Uri.tryParse(gatewayBase)?.host ?? '';
+  // Backend Gateway
+  static String get gatewayBase {
+    switch (environment) {
+      case 'dev':
+        return 'https://dev.gateway.inventq.in/api';
+
+      case 'test-dev':
+        return 'http://172.27.192.1:8080/api';
+
+      case 'staging':
+        return 'https://staging.gateway.inventq.in/api';
+
+      case 'production':
+        return 'https://gateway.inventq.in/api';
+
+      default:
+        throw UnsupportedError(
+          'Unknown environment: $environment',
+        );
+    }
+  }
+
+  static String get baseIp =>
+      Uri.tryParse(gatewayBase)?.host ?? '';
+
+  /// Rewrites `localhost` / `127.0.0.1` media URLs (e.g. MinIO :9000) to `baseIp`
+  /// so real mobile devices on LAN (`test-dev`) can load images from the host PC.
+  static String resolveMediaUrl(String? rawUrl) {
+    final trimmed = (rawUrl ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null) return trimmed;
+    final host = parsed.host.toLowerCase();
+    final targetHost = baseIp;
+    if ((host == 'localhost' || host == '127.0.0.1') &&
+        targetHost.isNotEmpty &&
+        targetHost != 'localhost' &&
+        targetHost != '127.0.0.1') {
+      return parsed.replace(host: targetHost).toString();
+    }
+    return trimmed;
+  }
 
   // Deep Link Configuration
   static const String appDeepLinkDomain = 'shopiq.inventq.in';
@@ -23,35 +65,50 @@ class ApiConfig {
   static const String termsOfServiceUrl = 'https://shopiq.inventq.in/terms';
 
   // ═══════════════════════════════════════════════════════════════════
-  // AUTHENTICATION ENDPOINTS
+  // DIRECT AUTHENTICATION ENDPOINTS (Auth Service via Gateway /api/v1/auth)
   // ═══════════════════════════════════════════════════════════════════
 
-  /// GET /api/auth/login-url?service=&version=
-  static String get authLoginUrl => '$gatewayBase/auth/login-url?entity_name=HYPERLOCAL&entity_type=app&service=HYPERLOCAL_APP';
+  static String get _authBase => '$gatewayBase/v1/auth';
 
-  /// GET /api/auth/poll-status?temp_id={tempId}
-  static String authPollStatus(String tempId) => '$gatewayBase/auth/poll-status?temp_id=$tempId';
+  /// GET /api/v1/auth/platforms/{platform}/config
+  static String authPlatformConfig([String platform = 'shopiq']) =>
+      '$_authBase/platforms/$platform/config';
 
-  /// GET /api/auth/callback?token_id=&service=&version=
-  static String get authCallback => '$gatewayBase/auth/callback';
+  /// POST /api/v1/auth/signin
+  static String get authSignIn => '$_authBase/signin';
 
-  /// POST /api/auth/refresh  body: {refresh_token, version}
-  static String get authRefresh => '$gatewayBase/auth/refresh';
+  /// POST /api/v1/auth/signup
+  static String get authSignUp => '$_authBase/signup';
 
-  /// POST /api/auth/revoke  body: {token}
-  static String get authRevoke => '$gatewayBase/auth/revoke';
+  /// POST /api/v1/auth/otp/send
+  static String get authSendOtp => '$_authBase/otp/send';
 
-  /// POST /api/auth/account-deletion/request-otp
-  static String get authDeleteAccountRequestOtp => '$gatewayBase/auth/account-deletion/request-otp';
+  /// POST /api/v1/auth/forgot-password
+  static String get authForgotPassword => '$_authBase/forgot-password';
 
-  /// POST /api/auth/account-deletion/verify-otp
-  static String get authDeleteAccountVerifyOtp => '$gatewayBase/auth/account-deletion/verify-otp';
+  /// POST /api/v1/auth/reset-password
+  static String get authResetPassword => '$_authBase/reset-password';
+
+  /// GET /api/v1/auth/me
+  static String get authMe => '$_authBase/me';
+
+  /// POST /api/v1/auth/refresh  body: {refresh_token}
+  static String get authRefresh => '$_authBase/refresh';
+
+  /// POST /api/v1/auth/revoke  body: {token}
+  static String get authRevoke => '$gatewayBase/v1/auth/revoke';
+
+  /// POST /api/v1/auth/account-deletion/request-otp
+  static String get authDeleteAccountRequestOtp => '$gatewayBase/v1/auth/account-deletion/request-otp';
+
+  /// POST /api/v1/auth/account-deletion/verify-otp
+  static String get authDeleteAccountVerifyOtp => '$gatewayBase/v1/auth/account-deletion/verify-otp';
 
   // ═══════════════════════════════════════════════════════════════════
   // DIGITALSTORE USER ENDPOINTS (OpenAPI: DigiStore.json)
   // ═══════════════════════════════════════════════════════════════════
 
-  static String get _dsBase => '$gatewayBase/digitalstore';
+  static String get _dsBase => '$gatewayBase/v1/digitalstore';
 
   // ── Profile ─────────────────────────────────────────────────────
 
@@ -72,6 +129,10 @@ class ApiConfig {
   /// GET /api/digitalstore/users/{user_id}/address/{address_id}
   static String userAddress(String userId, String addressId) =>
       '$_dsBase/users/$userId/address/$addressId';
+
+  /// POST /api/digitalstore/users/{user_id}/addresses (max 3 locations)
+  static String userAddressAdd(String userId) =>
+      '$_dsBase/users/$userId/addresses';
 
   // ── Search History ──────────────────────────────────────────────
 
@@ -111,6 +172,10 @@ class ApiConfig {
   /// GET /api/digitalstore/users/favorites/shops/{user_id}?limit=&offset=
   static String favoriteShopsGet(String userId) =>
       '$_dsBase/users/favorites/shops/$userId';
+
+  /// GET /api/digitalstore/shops/{shop_id}/followers?limit=&offset=
+  static String shopFollowersGet(String shopId) =>
+      '$_dsBase/shops/$shopId/followers';
 
   // ── Reviews ─────────────────────────────────────────────────────
 
@@ -194,14 +259,14 @@ class ApiConfig {
   // ═══════════════════════════════════════════════════════════════════
 
   // ── ShopEmp endpoints ──────────────────────────────────────────
-  static String get allShops => '$gatewayBase/shops';
-  static String shopById(String shopId) => '$gatewayBase/shops/by/$shopId';
+  static String get allShops => '$gatewayBase/v1/shops';
+  static String shopById(String shopId) => '$gatewayBase/v1/shops/$shopId';
   static String shopOperatingHours(String shopId) =>
-      '$gatewayBase/shops/$shopId/operating-hours';
+      '$gatewayBase/v1/shops/$shopId/operating-hours';
   static String shopDeliveryOptions(String shopId) =>
-      '$gatewayBase/shops/$shopId/delivery';
+      '$gatewayBase/v1/shops/$shopId/delivery';
   static String shopAnnouncements(String shopId) =>
-      '$gatewayBase/shops/$shopId/announcements';
+      '$gatewayBase/v1/shops/$shopId/announcements';
 
   // ── Inventory / Products ───────────────────────────────────────
   static String productsByShop(String shopId) =>
@@ -221,79 +286,79 @@ class ApiConfig {
   static String get orderBase => '$_dsBase/orders';
   static String get orderCreate => orderBase;
   static String ordersByShop(String shopId) => '$orderBase/$shopId';
-  static String get orderStatusUpdate => '$gatewayBase/orders/status';
+  static String get orderStatusUpdate => '$gatewayBase/v1/orders/status';
   static String get dsOrderStatusUpdate => '$_dsBase/orders/status';
   static String get dsOrderCancel => '$_dsBase/orders/cancel';
 
   // ── Customer endpoints ─────────────────────────────────────────
-  static String get customerBase => '$gatewayBase/customers';
+  static String get customerBase => '$gatewayBase/v1/customers';
   static String get customerCreate => customerBase;
   static String customerByShop(String shopId) => '$customerBase/by/shop/$shopId';
 
   // ── Return Request endpoints ───────────────────────────────────
   /// Primary Customer return request endpoint (Zero collision with /{shop_id}):
-  static String get returnRequestCreate => '$gatewayBase/orders/return-request';
-  static String get returnRequestCreateReturns => '$gatewayBase/returns/request';
-  static String get returnRequestCreateAlt => '$gatewayBase/returns/requests';
-  static String get returnRequestCreateOrders => '$gatewayBase/orders/return-request';
-  static String get returnRequestCreateOrdersDirect => '$gatewayBase/orders/returns/request';
+  static String get returnRequestCreate => '$gatewayBase/v1/orders/return-request';
+  static String get returnRequestCreateReturns => '$gatewayBase/v1/returns/request';
+  static String get returnRequestCreateAlt => '$gatewayBase/v1/returns/requests';
+  static String get returnRequestCreateOrders => '$gatewayBase/v1/orders/return-request';
+  static String get returnRequestCreateOrdersDirect => '$gatewayBase/v1/orders/returns/request';
 
   /// Direct user return requests endpoints (aggregated & fast)
   static String returnRequestsByUser(String userId) =>
       '$_dsBase/orders/return-requests/by/user/$userId';
   static String orderReturnRequestsByUser(String userId) =>
-      '$gatewayBase/orders/return-requests/by/user/$userId';
+      '$gatewayBase/v1/orders/return-requests/by/user/$userId';
   static String returnsByUser(String userId) =>
-      '$gatewayBase/returns/requests/user/$userId';
+      '$gatewayBase/v1/returns/requests/user/$userId';
 
-  /// GET /api/orders/return-requests/{shop_id}?order_id={order_id} (Fetch return requests for an order)
+  /// GET /api/v1/orders/return-requests/{shop_id}?order_id={order_id} (Fetch return requests for an order)
   static String returnRequestsByOrder(String orderId, {String? shopId}) {
     final sId = (shopId != null && shopId.trim().isNotEmpty) ? shopId.trim() : 'ALL';
-    return '$gatewayBase/orders/return-requests/$sId?order_id=$orderId';
+    return '$gatewayBase/v1/orders/return-requests/$sId?order_id=$orderId';
   }
 
-  /// Alternative direct order returns route: GET /api/returns/requests/order/{order_id}
+  /// Alternative direct order returns route: GET /api/v1/returns/requests/order/{order_id}
   static String returnRequestsByOrderDirect(String orderId) =>
-      '$gatewayBase/returns/requests/order/$orderId';
+      '$gatewayBase/v1/returns/requests/order/$orderId';
 
-  /// GET /api/orders/return-requests/{shop_id} (Fetch return requests for a shop)
+  /// GET /api/v1/orders/return-requests/{shop_id} (Fetch return requests for a shop)
   static String returnRequestsByShop(String shopId) =>
-      '$gatewayBase/orders/return-requests/$shopId';
+      '$gatewayBase/v1/orders/return-requests/$shopId';
 
-  /// GET /api/returns/requests/detail/{request_id} (Fetch return request detail)
+  /// GET /api/v1/returns/requests/detail/{request_id} (Fetch return request detail)
   static String returnRequestDetail(String requestId) =>
-      '$gatewayBase/returns/requests/detail/$requestId';
+      '$gatewayBase/v1/returns/requests/detail/$requestId';
 
-  /// PATCH /api/orders/return-requests/{request_id}/status
+  /// PATCH /api/v1/orders/return-requests/{request_id}/status
   static String returnRequestUpdateStatus(String requestId) =>
-      '$gatewayBase/orders/return-requests/$requestId/status';
+      '$gatewayBase/v1/orders/return-requests/$requestId/status';
 
   // ═══════════════════════════════════════════════════════════════════
-  // NOTIFICATIONS SERVICE (via API Gateway -> /notifications)
+  // NOTIFICATIONS SERVICE (via API Gateway -> /v1/notifications)
   // ═══════════════════════════════════════════════════════════════════
 
-  /// GET /api/notifications/?user_id={userId}&limit=100
-  static String get notificationsList => '$gatewayBase/notifications/';
+  /// GET /api/v1/notifications/?user_id={userId}&limit=100
+  static String get notificationsList => '$gatewayBase/v1/notifications/';
 
-  /// PATCH /api/notifications/{id}/read
+  /// PATCH /api/v1/notifications/{id}/read
   static String notificationMarkRead(String notificationId) =>
-      '$gatewayBase/notifications/$notificationId/read';
+      '$gatewayBase/v1/notifications/$notificationId/read';
 
-  /// PATCH /api/notifications/read-all
-  static String get notificationsMarkAllRead => '$gatewayBase/notifications/read-all';
+  /// PATCH /api/v1/notifications/read-all
+  static String get notificationsMarkAllRead => '$gatewayBase/v1/notifications/read-all';
 
-  /// DELETE /api/notifications/{id}
+  /// DELETE /api/v1/notifications/{id}
   static String notificationDelete(String notificationId) =>
-      '$gatewayBase/notifications/$notificationId';
+      '$gatewayBase/v1/notifications/$notificationId';
 
-  /// DELETE /api/notifications/clear-all
-  static String get notificationsClearAll => '$gatewayBase/notifications/clear-all';
+  /// DELETE /api/v1/notifications/clear-all
+  static String get notificationsClearAll => '$gatewayBase/v1/notifications/clear-all';
 
-  /// WS /api/notifications/ws/{userId}
+  /// WS /api/v1/notifications/ws/{userId}
   static String notificationsWs(String userId) {
     final wsBase = gatewayBase
         .replaceFirst('https://', 'wss://')
         .replaceFirst('http://', 'ws://');
-    return '$wsBase/notifications/ws/$userId';
+    return '$wsBase/v1/notifications/ws/$userId';
   }
 }

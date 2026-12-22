@@ -5,7 +5,7 @@
 //
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../models/order_model.dart';
 import '../models/return_request_model.dart';

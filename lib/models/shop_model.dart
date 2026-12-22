@@ -3,6 +3,8 @@
 // Shop model matching the ShopEmp service response schema.
 //
 
+import '../services/api_config.dart';
+
 class Shop {
   final String id;
   final String name;
@@ -198,8 +200,8 @@ class Shop {
       description: json['description']?.toString(),
       tagline: json['tagline']?.toString(),
       categories: parseCategories(json['categories']),
-      logoUrl: json['logo_url']?.toString(),
-      bannerUrl: json['banner_url']?.toString(),
+      logoUrl: json['logo_url'] != null ? ApiConfig.resolveMediaUrl(json['logo_url'].toString()) : null,
+      bannerUrl: json['banner_url'] != null ? ApiConfig.resolveMediaUrl(json['banner_url'].toString()) : null,
       address: json['address'] is Map<String, dynamic>
           ? json['address'] as Map<String, dynamic>
           : null,

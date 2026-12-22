@@ -331,19 +331,21 @@ class DigitalStoreService {
   // AGGREGATED — SHOPS (via DigitalStore proxy)
   // ═══════════════════════════════════════════════════════════════════
 
-  /// GET /digitalstore/shops?latitude=&longitude=&delivery_type=&limit=&offset=
+  /// GET /digitalstore/shops?latitude=&longitude=&location_mode=&delivery_type=&limit=&offset=
   Future<dynamic> fetchShops({
     required double latitude,
     required double longitude,
+    String locationMode = 'nearby',
     String? deliveryType,
     int limit = 10,
-    int offset = 1,
+    int offset = 0,
   }) async {
     return await _client.get(
       ApiConfig.dsShops,
       queryParams: {
         'latitude': latitude.toString(),
         'longitude': longitude.toString(),
+        'location_mode': locationMode,
         if (deliveryType != null && deliveryType.isNotEmpty) 'delivery_type': deliveryType,
         'limit': limit.toString(),
         'offset': offset.toString(),
@@ -360,18 +362,38 @@ class DigitalStoreService {
   // AGGREGATED — PRODUCTS (via DigitalStore proxy)
   // ═══════════════════════════════════════════════════════════════════
 
-  /// GET /digitalstore/products?q=&limit=&offset=&shop_id=
+  /// GET /digitalstore/products?q=&limit=&offset=&shop_id=&location_mode=...
   Future<dynamic> fetchProducts({
     String? shopId,
     String query = '',
+    String? category,
+    String? brand,
+    double? minPrice,
+    double? maxPrice,
+    bool? inStock,
+    bool? hasDiscount,
+    String locationMode = 'all',
+    double? latitude,
+    double? longitude,
+    String sortBy = 'relevance',
     int limit = 10,
-    int offset = 1,
+    int offset = 0,
   }) async {
     return await _client.get(
       ApiConfig.dsProducts,
       queryParams: {
         if (shopId != null && shopId.isNotEmpty) 'shop_id': shopId,
         if (query.isNotEmpty) 'q': query,
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (brand != null && brand.isNotEmpty) 'brand': brand,
+        if (minPrice != null) 'min_price': minPrice.toString(),
+        if (maxPrice != null) 'max_price': maxPrice.toString(),
+        if (inStock != null) 'in_stock': inStock.toString(),
+        if (hasDiscount != null) 'has_discount': hasDiscount.toString(),
+        'location_mode': locationMode,
+        if (latitude != null) 'latitude': latitude.toString(),
+        if (longitude != null) 'longitude': longitude.toString(),
+        'sort_by': sortBy,
         'limit': limit.toString(),
         'offset': offset.toString(),
       },

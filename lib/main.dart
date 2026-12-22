@@ -10,7 +10,6 @@ import 'core/network/api_client.dart';
 import 'core/auth/auth_service.dart';
 import 'core/auth/token_storage.dart';
 import 'core/auth/auth_provider.dart';
-import 'core/auth/deep_link_handler.dart';
 
 // Services
 import 'services/digitalstore_service.dart';
@@ -57,14 +56,7 @@ void main() async {
   );
   authProvider.initialize(apiClient);
 
-  // 3. Initialize Deep Link Handler for OAuth callbacks
-  final deepLinkHandler = DeepLinkHandler();
-  deepLinkHandler.onAuthCallback = (tokenId) async {
-    await authProvider.handleAuthCallback(tokenId);
-  };
-  await deepLinkHandler.initialize();
-
-  // 4. Restore persisted auth session before launching UI
+  // 3. Restore persisted auth session before launching UI
   await authProvider.checkSession();
 
   // 5. Initialize Notifications Provider and bind user session if logged in
@@ -82,7 +74,6 @@ void main() async {
       authProvider: authProvider,
       apiClient: apiClient,
       digitalStoreService: digitalStoreService,
-      deepLinkHandler: deepLinkHandler,
       notificationsProvider: notificationsProvider,
     ),
   );
@@ -92,7 +83,6 @@ class MyApp extends StatefulWidget {
   final AuthProvider authProvider;
   final ApiClient apiClient;
   final DigitalStoreService digitalStoreService;
-  final DeepLinkHandler deepLinkHandler;
   final NotificationsProvider notificationsProvider;
 
   const MyApp({
@@ -100,7 +90,6 @@ class MyApp extends StatefulWidget {
     required this.authProvider,
     required this.apiClient,
     required this.digitalStoreService,
-    required this.deepLinkHandler,
     required this.notificationsProvider,
   });
 
@@ -122,7 +111,6 @@ class _MyAppState extends State<MyApp> {
   @override
   void dispose() {
     widget.authProvider.removeListener(_onAuthChanged);
-    widget.deepLinkHandler.dispose();
     super.dispose();
   }
 

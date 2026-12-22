@@ -5,6 +5,8 @@
 //   shop_id, session_id (cart session), status (enum), origin (enum)
 //
 
+import '../services/api_config.dart';
+
 /// Parses a GST percentage from dynamic API/product values (e.g. "18%", 18, 0.18 -> 18.0).
 double parseGstRateValue(dynamic rawGst) {
   if (rawGst == null) return 0.0;
@@ -777,22 +779,23 @@ class ApiOrderItem {
     }
 
     String? extractImage() {
-      dynamic img = json['image_url'] ?? json['images'] ?? json['image'] ?? json['product_image'];
+      dynamic img = json['image_urls'] ?? json['image_url'] ?? json['images'] ?? json['image'] ?? json['product_image'];
       if (img == null && json['product'] is Map) {
-        img = json['product']['image_url'] ?? json['product']['images'] ?? json['product']['image'];
+        img = json['product']['image_urls'] ?? json['product']['image_url'] ?? json['product']['images'] ?? json['product']['image'];
       }
       if (img == null && json['item_info'] is Map) {
-        img = json['item_info']['image_url'] ?? json['item_info']['images'] ?? json['item_info']['image'];
+        img = json['item_info']['image_urls'] ?? json['item_info']['image_url'] ?? json['item_info']['images'] ?? json['item_info']['image'];
         if (img == null && json['item_info']['product'] is Map) {
-          img = json['item_info']['product']['image_url'] ?? json['item_info']['product']['images'] ?? json['item_info']['product']['image'];
+          img = json['item_info']['product']['image_urls'] ?? json['item_info']['product']['image_url'] ?? json['item_info']['product']['images'] ?? json['item_info']['product']['image'];
         }
       }
       if (img is List && img.isNotEmpty) {
-        final str = img.first?.toString() ?? '';
+        final str = ApiConfig.resolveMediaUrl(img.first?.toString());
         return str.isNotEmpty ? str : null;
       }
       if (img is String && img.trim().isNotEmpty) {
-        return img;
+        final str = ApiConfig.resolveMediaUrl(img);
+        return str.isNotEmpty ? str : null;
       }
       return null;
     }

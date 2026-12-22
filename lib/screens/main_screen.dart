@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../widgets/custom_bottom_bar.dart';
 import '../theme/app_theme.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +11,7 @@ import '../models/profile_provider.dart';
 import '../models/favorites_api_provider.dart';
 import '../core/auth/auth_provider.dart';
 import '../l10n/app_translations.dart';
+import '../widgets/location_bottom_sheet.dart';
 import 'home_page.dart';
 import 'api_checkout_page.dart';
 import 'cart_page.dart';
@@ -56,12 +57,6 @@ class _MainScreenState extends State<MainScreen> {
       final locProvider = context.read<LocationProvider>();
       if (!locProvider.isManualLocation) {
         final locationAddress = await locProvider.requestLocationAndGeocode();
-        
-        // Fetch shops with location
-        context.read<ShopProvider>().fetchAllShops(
-          lat: locProvider.latitude,
-          lng: locProvider.longitude,
-        );
 
         if (locationAddress != null && userId != null) {
           final profile = context.read<ProfileProvider>();
@@ -78,8 +73,13 @@ class _MainScreenState extends State<MainScreen> {
             await profile.addAddress(userId, newAddress);
           }
         }
-      } else {
-        // User has a selected delivery address: preserve it and do not overwrite with GPS!
+      }
+
+      if (mounted && (locProvider.latitude == null || locProvider.longitude == null)) {
+        await LocationBottomSheet.show(context, isRequired: true);
+      }
+
+      if (mounted) {
         context.read<ShopProvider>().fetchAllShops(
           lat: locProvider.latitude,
           lng: locProvider.longitude,

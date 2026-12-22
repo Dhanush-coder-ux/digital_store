@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:provider/provider.dart';
 
@@ -450,7 +450,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildStoreCardFromShop(Shop shop) {
     return StoreCard(
       name: shop.name,
-      imageUrl: shop.bannerUrl ?? shop.logoUrl ?? '',
+      imageUrl: (shop.logoUrl != null && shop.logoUrl!.isNotEmpty) ? shop.logoUrl! : (shop.bannerUrl ?? ''),
       shopId: shop.id,
       time: shop.hasDelivery ? 'Delivery' : 'Pickup',
       distance: shop.distance != null

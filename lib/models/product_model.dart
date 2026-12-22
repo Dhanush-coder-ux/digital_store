@@ -3,6 +3,8 @@
 // Product+Inventory model matching the Inventory Service response schema.
 //
 
+import '../services/api_config.dart';
+
 class ApiProduct {
   final String id;
   final String shopId;
@@ -65,8 +67,16 @@ class ApiProduct {
   factory ApiProduct.fromJson(Map<String, dynamic> json) {
     List<String> parseImageUrls(dynamic raw) {
       if (raw == null) return [];
-      if (raw is List) return raw.map((e) => e.toString()).toList();
-      if (raw is String && raw.isNotEmpty) return [raw];
+      if (raw is List) {
+        return raw
+            .map((e) => ApiConfig.resolveMediaUrl(e?.toString()))
+            .where((u) => u.isNotEmpty)
+            .toList();
+      }
+      if (raw is String && raw.isNotEmpty) {
+        final resolved = ApiConfig.resolveMediaUrl(raw);
+        return resolved.isNotEmpty ? [resolved] : [];
+      }
       return [];
     }
 
@@ -298,7 +308,7 @@ class ApiProduct {
           ? parseDouble(productData['cost_price'])
           : null,
       unit: unitName,
-      imageUrls: parseImageUrls(productData['image_url'] ?? productData['images']),
+      imageUrls: parseImageUrls(productData['image_urls'] ?? productData['image_url'] ?? productData['images'] ?? json['image_urls']),
       typeInfos: productData['type_infos'] is Map
           ? Map<String, dynamic>.from(productData['type_infos'] as Map)
           : null,

@@ -17,13 +17,19 @@ class ShopService {
   // ── Fetch My Shops ─────────────────────────────────────────────────
 
   /// Returns shops based on location using /digitalstore/shops
-  Future<List<Shop>> fetchAllShops({double? lat, double? lng, String? deliveryType}) async {
+  Future<List<Shop>> fetchAllShops({
+    double? lat,
+    double? lng,
+    String? deliveryType,
+    String locationMode = 'nearby',
+  }) async {
     final latitude = lat ?? 0.0;
     final longitude = lng ?? 0.0;
 
     final queryParams = {
       'latitude': latitude.toString(),
       'longitude': longitude.toString(),
+      'location_mode': locationMode,
     };
 
     if (deliveryType != null) {

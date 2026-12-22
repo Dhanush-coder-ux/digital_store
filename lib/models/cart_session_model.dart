@@ -3,6 +3,8 @@
 // CartSessionItem model matching the Cart Service response schema.
 //
 
+import '../services/api_config.dart';
+
 class CartSessionItem {
   final String productId;
   final String shopId;
@@ -63,8 +65,11 @@ class CartSessionItem {
   String? get productImage {
     final product = itemInfo?['product'] ?? itemInfo;
     if (product is Map) {
-      final imgs = product['image_url'];
-      if (imgs is List && imgs.isNotEmpty) return imgs.first.toString();
+      final imgs = product['image_urls'] ?? product['image_url'];
+      if (imgs is List && imgs.isNotEmpty) {
+        final resolved = ApiConfig.resolveMediaUrl(imgs.first?.toString());
+        return resolved.isNotEmpty ? resolved : null;
+      }
     }
     return null;
   }

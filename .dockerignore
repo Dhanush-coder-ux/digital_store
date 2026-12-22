@@ -1,0 +1,14 @@
+.dart_tool/
+build/
+.git/
+.idea/
+.vscode/
+android/.gradle/
+android/app/build/
+ios/Pods/
+ios/.symlinks/
+linux/flutter/ephemeral/
+windows/flutter/ephemeral/
+macos/Flutter/ephemeral/
+**/.plugin_symlinks/
+*.iml

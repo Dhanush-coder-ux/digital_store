@@ -123,6 +123,11 @@ class ProfileProvider extends ChangeNotifier {
 
   Future<bool> addAddress(String userId, AddressModel address) async {
     if (_profile == null) return false;
+    if (_profile!.addresses.length >= 3) {
+      _error = 'Maximum 3 saved locations allowed per user.';
+      notifyListeners();
+      return false;
+    }
     _error = null;
 
     try {
