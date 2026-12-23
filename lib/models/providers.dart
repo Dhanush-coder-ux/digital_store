@@ -901,6 +901,10 @@ class LocationProvider with ChangeNotifier {
           _latitude = lat;
           _longitude = lng;
         }
+        _selectedAddressModel = AddressModel(
+          phone: '', fullAddress: full, city: '', state: '', pincode: '',
+          latitude: _latitude, longitude: _longitude,
+        );
         _isLoading = false;
         notifyListeners();
       }
@@ -913,8 +917,13 @@ class LocationProvider with ChangeNotifier {
       await prefs.setBool('is_manual_location', _isManualLocation);
       await prefs.setString('selected_full_address', _fullAddressName);
       await prefs.setString('selected_current_address', _currentAddressName);
-      if (_latitude != null) await prefs.setDouble('selected_latitude', _latitude!);
-      if (_longitude != null) await prefs.setDouble('selected_longitude', _longitude!);
+      if (_latitude == null || _longitude == null) {
+        await prefs.remove('selected_latitude');
+        await prefs.remove('selected_longitude');
+        return;
+      }
+      await prefs.setDouble('selected_latitude', _latitude!);
+      await prefs.setDouble('selected_longitude', _longitude!);
     } catch (_) {}
   }
 
@@ -979,6 +988,7 @@ class LocationProvider with ChangeNotifier {
         Position position = await Geolocator.getCurrentPosition(
             desiredAccuracy: LocationAccuracy.high);
         
+        _selectedAddressModel = null;
         _latitude = position.latitude;
         _longitude = position.longitude;
         
@@ -1005,7 +1015,7 @@ class LocationProvider with ChangeNotifier {
 
           await clearManualLocation();
 
-          return AddressModel(
+          return _selectedAddressModel = AddressModel(
             phone: '',
             fullAddress: _fullAddressName,
             city: place.locality ?? '',
@@ -1034,6 +1044,9 @@ class LocationProvider with ChangeNotifier {
   }
 
   void selectAddress(SavedAddress address) {
+    _selectedAddressModel = null;
+    _latitude = null;
+    _longitude = null;
     _selectedAddress = address;
     _fullAddressName = address.address;
     String shortAddr = address.address.split(',').first;
@@ -1067,6 +1080,8 @@ class LocationProvider with ChangeNotifier {
       _latitude = address.latitude;
       _longitude = address.longitude;
     } else {
+      _latitude = null;
+      _longitude = null;
       // Attempt geocoding if lat/lon is missing on the selected address
       try {
         final query = Uri.encodeComponent('${address.fullAddress}, ${address.city} ${address.pincode}');
@@ -1075,6 +1090,7 @@ class LocationProvider with ChangeNotifier {
         if (resp.statusCode == 200) {
           final list = json.decode(resp.body) as List;
           if (list.isNotEmpty) {
+            if (!identical(_selectedAddressModel, address)) return;
             _latitude = double.tryParse(list[0]['lat']?.toString() ?? '');
             _longitude = double.tryParse(list[0]['lon']?.toString() ?? '');
           }

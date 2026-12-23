@@ -93,6 +93,19 @@ class DeliveryEligibilityService {
 
   // ── Distance Calculation ─────────────────────────────────────────────
 
+  static bool validPin(double? lat, double? lng) =>
+      lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180 &&
+      (lat != 0 || lng != 0);
+
+  // Distances from search are tied to the search origin, not the checkout address.
+  double? distanceTo(Shop shop, double? lat, double? lng) {
+    final address = shop.address;
+    final shopLat = double.tryParse((address?['latitude'] ?? address?['lat']).toString());
+    final shopLng = double.tryParse((address?['longitude'] ?? address?['lng']).toString());
+    if (!validPin(lat, lng) || !validPin(shopLat, shopLng)) return null;
+    return calculateDistanceKm(lat!, lng!, shopLat!, shopLng!);
+  }
+
   /// Haversine distance in kilometres between two coordinates.
   double calculateDistanceKm(
     double lat1, double lon1,
@@ -106,7 +119,7 @@ class DeliveryEligibilityService {
             math.cos(lat2 * (math.pi / 180.0)) *
             math.sin(dLon / 2) *
             math.sin(dLon / 2);
-    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt((1 - a).clamp(0, 1)));
     return earthRadius * c;
   }
 
@@ -138,14 +151,21 @@ class DeliveryEligibilityService {
     double? customerDistance,
     double subtotal,
   ) {
+    if (customerDistance == null && (!opt.isNationwide || opt.isDistanceTiered) &&
+        (opt.radius > 0 || (!opt.isPickup && opt.isDistanceTiered))) {
+      return DeliveryEligibilityResult(
+        option: opt, isEligible: false,
+        ineligibilityReason: 'Select a pinned location to check availability',
+      );
+    }
     // Pickup: check configured pickup radius if > 0
     if (opt.isPickup) {
-      if (opt.radius > 0 && customerDistance != null && customerDistance > opt.radius) {
+      if (opt.radius > 0 && customerDistance != null && customerDistance > opt.radius + 1e-9) {
         return DeliveryEligibilityResult(
           option: opt,
           isEligible: false,
           ineligibilityReason:
-              'Outside pickup radius (${opt.radius.toStringAsFixed(0)} km limit)',
+              'Outside pickup radius (${opt.radius.toString()} km limit)',
           customerDistance: customerDistance,
           calc: const DeliveryCalculationResult(
             fee: 0.0,
@@ -182,12 +202,12 @@ class DeliveryEligibilityService {
     // Standard / Instant: radius check (only if radius > 0 AND distance is known)
     // Note: radius == 0 means unlimited / no maximum radius configured
     if (opt.radius > 0 && customerDistance != null) {
-      if (customerDistance > opt.radius) {
+      if (customerDistance > opt.radius + 1e-9) {
         return DeliveryEligibilityResult(
           option: opt,
           isEligible: false,
           ineligibilityReason:
-              'Outside delivery radius (${opt.radius.toStringAsFixed(0)} km limit)',
+              'Outside delivery radius (${opt.radius.toString()} km limit)',
           customerDistance: customerDistance,
         );
       }
@@ -204,6 +224,23 @@ class DeliveryEligibilityService {
   }
 
   // ── Display Helpers ──────────────────────────────────────────────────
+
+  String storeFee(Shop shop, double? distance, double subtotal) {
+    final results = evaluateOptions(options: shop.parsedDeliveryOptions,
+        customerDistance: distance, subtotal: subtotal);
+    final delivery = results.where((r) => !r.option.isPickup && r.isEligible).toList()
+      ..sort((a, b) => a.calc!.fee.compareTo(b.calc!.fee));
+    if (delivery.isEmpty) {
+      if (results.any((r) => r.isEligible && r.option.isPickup)) return 'Pickup only';
+      return distance == null ? 'Set location' : 'Unavailable';
+    }
+    final selected = delivery.first;
+    final fee = selected.calc!.fee;
+    if (fee == 0) return 'Free delivery';
+    final threshold = selected.option.freeShippingAmount;
+    String amount(double value) => value.toStringAsFixed(value % 1 == 0 ? 0 : 2);
+    return '₹' + amount(fee) + (threshold > 0 ? ' · Free at ₹' + amount(threshold) : '');
+  }
 
   /// Format distance for display. E.g. "2.5 km away", "850 m away"
   static String formatDistance(double km) {

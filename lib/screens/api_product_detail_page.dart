@@ -1,3 +1,5 @@
+import '../services/delivery_eligibility_service.dart';
+import '../models/providers.dart';
 // lib/screens/api_product_detail_page.dart
 //
 // Premium Product Detail Experience — Warm, Light, Customer-Focused Mobile Shopping
@@ -1107,7 +1109,10 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
   Widget _buildFulfillmentCard() {
     final shop = widget.shop;
     final hasDelivery = shop.hasDelivery;
-    final deliveryCharge = shop.minDeliveryCharge;
+    final loc = context.watch<LocationProvider>();
+    final distance = const DeliveryEligibilityService().distanceTo(shop, loc.latitude, loc.longitude);
+    final cart = context.watch<ApiCartProvider>();
+    final label = const DeliveryEligibilityService().storeFee(shop, distance, cart.shopId == shop.id ? cart.subtotal : 0);
     final locationLabel = shop.city.isNotEmpty ? shop.city : (shop.displayAddress.isNotEmpty ? shop.displayAddress.split(',').first : 'Local');
 
     return Container(
@@ -1139,7 +1144,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  hasDelivery ? 'Home Delivery Available' : 'Store Pickup Only',
+                  hasDelivery ? 'Delivery' : 'Store Pickup Only',
                   style: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 13.5,
@@ -1150,7 +1155,7 @@ class _ApiProductDetailPageState extends State<ApiProductDetailPage> {
                 const SizedBox(height: 1),
                 Text(
                   hasDelivery
-                      ? (deliveryCharge > 0 ? 'Delivery fee from ₹${deliveryCharge.toStringAsFixed(0)}' : 'Free delivery on eligible orders')
+                      ? label
                       : 'Collect in store at $locationLabel',
                   style: const TextStyle(
                     fontFamily: 'Outfit',

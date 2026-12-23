@@ -16,6 +16,7 @@ class ShopProvider extends ChangeNotifier {
   List<Shop> _shops = [];
   bool _isLoading = false;
   String? _error;
+  int _request = 0;
   bool _hasFetched = false;
   
   String _selectedDeliveryType = 'INSTANT';
@@ -54,7 +55,8 @@ class ShopProvider extends ChangeNotifier {
   // ── Fetch ─────────────────────────────────────────────────────────
 
   Future<void> fetchAllShops({bool force = false, double? lat, double? lng, String? deliveryType}) async {
-    if (_hasFetched && !force && _error == null) return; // Skip if cached
+    if (_hasFetched && !force && _error == null && lat == _lastLat && lng == _lastLng) return;
+    final request = ++_request;
 
     _isLoading = true;
     _error = null;
@@ -71,37 +73,46 @@ class ShopProvider extends ChangeNotifier {
         finalLng = position.longitude;
       }
 
+      if (request != _request) return;
       _lastLat = finalLat;
       _lastLng = finalLng;
 
       if (kDebugMode) print('ShopProvider: Fetching all shops for ($finalLat, $finalLng)...');
-      _shops = await _service.fetchAllShops(
+      final shops = await _service.fetchAllShops(
         lat: finalLat,
         lng: finalLng,
         deliveryType: deliveryType ?? _selectedDeliveryType,
         locationMode: _locationMode,
       );
+      if (request != _request) return;
+      _shops = shops;
       if (kDebugMode) print('ShopProvider: Successfully fetched ${_shops.length} shops');
       _hasFetched = true;
     } on LocationPermissionException catch (e) {
+      if (request != _request) return;
       if (kDebugMode) print('ShopProvider: LocationPermissionException - ${e.message}');
       _error = e.message;
       _shops = [];
     } on LocationServiceDisabledException catch (e) {
+      if (request != _request) return;
       if (kDebugMode) print('ShopProvider: LocationServiceDisabledException - ${e.message}');
       _error = e.message;
       _shops = [];
     } on ApiException catch (e) {
+      if (request != _request) return;
       if (kDebugMode) print('ShopProvider: ApiException - ${e.message}');
       _error = e.message;
       _shops = [];
     } catch (e, stacktrace) {
+      if (request != _request) return;
       if (kDebugMode) print('ShopProvider: General Exception - $e\n$stacktrace');
       _error = 'Could not connect to server. Check your network and API config.';
       _shops = [];
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (request == _request) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 

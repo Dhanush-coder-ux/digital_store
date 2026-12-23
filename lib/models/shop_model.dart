@@ -204,9 +204,15 @@ class Shop {
       categories: parseCategories(json['categories']),
       logoUrl: json['logo_url'] != null ? ApiConfig.resolveMediaUrl(json['logo_url'].toString()) : null,
       bannerUrl: json['banner_url'] != null ? ApiConfig.resolveMediaUrl(json['banner_url'].toString()) : null,
-      address: json['address'] is Map<String, dynamic>
-          ? json['address'] as Map<String, dynamic>
-          : null,
+      address: {
+        if (json['address'] is Map<String, dynamic>) ...json['address'] as Map<String, dynamic>,
+        if (json['address'] is String) 'address': json['address'],
+        if (json['latitude'] != null && json['longitude'] != null &&
+            !(double.tryParse(json['latitude'].toString()) == 0 &&
+              double.tryParse(json['longitude'].toString()) == 0)) ...{
+          'latitude': json['latitude'], 'longitude': json['longitude'],
+        },
+      },
       businessInfos: busInfos,
       additionalInfos: addInfos,
       visibleOnline: json['visible_online'] == true,
@@ -351,7 +357,7 @@ class Shop {
   bool get hasStoreDiscount => storeDiscountPercent > 0;
 
   /// Whether there's a delivery option configured
-  bool get hasDelivery => deliveryOptions.isNotEmpty;
+  bool get hasDelivery => parsedDeliveryOptions.any((o) => o.enabled && !o.isPickup);
 
   /// Parsed delivery options configured for this shop
   List<ShopDeliveryOption> get parsedDeliveryOptions {
@@ -634,7 +640,7 @@ class ShopDeliveryOption {
 
   bool get isNationwide {
     final t = type.toUpperCase();
-    return t.contains('NATIONWIDE') || t.contains('SAME_DAY') || t.contains('SAMEDAY');
+    return t.contains('NATIONWIDE');
   }
 
   bool get isStandard {
@@ -668,7 +674,7 @@ class ShopDeliveryOption {
         if (distance > baseDistance) {
           final double extraKm = distance - baseDistance;
           final double step = extraDistanceStep > 0 ? extraDistanceStep : 1.0;
-          final int steps = (extraKm / step).ceil();
+          final int steps = ((extraKm - 1e-9) / step).ceil();
           final double extraCharge = steps * (chargePerKm > 0 ? chargePerKm : 0.0);
           computedFee = deliveryCharge + extraCharge;
         } else {
@@ -700,9 +706,9 @@ class ShopDeliveryOption {
       desc = 'Free delivery unlocked on orders ≥ ₹${freeShippingAmount.toStringAsFixed(0)}!';
     } else if (isDistanceTiered && distance != null && distance > 0) {
       if (distance > baseDistance) {
-        desc = 'Base ₹${deliveryCharge.toStringAsFixed(0)} (first ${baseDistance.toStringAsFixed(0)} km) + ₹${(computedFee - deliveryCharge).toStringAsFixed(0)} for ${distance.toStringAsFixed(1)} km';
+        desc = 'Base ₹${deliveryCharge.toStringAsFixed(0)} (first ${baseDistance.toString()} km) + ₹${(computedFee - deliveryCharge).toStringAsFixed(0)} for ${distance.toStringAsFixed(1)} km';
       } else {
-        desc = 'Base rate ₹${deliveryCharge.toStringAsFixed(0)} (within ${baseDistance.toStringAsFixed(0)} km)';
+        desc = 'Base rate ₹${deliveryCharge.toStringAsFixed(0)} (within ${baseDistance.toString()} km)';
       }
     } else if (isDistanceTiered) {
       desc = 'Base rate ₹${deliveryCharge.toStringAsFixed(0)} (distance-based)';
@@ -756,7 +762,7 @@ class ShopDeliveryOption {
       subtitle = json['subtitle']?.toString() ?? 'Fast priority delivery for urgent orders';
       badge = 'Instant';
       defaultSpeed = 'Within 12 Hours';
-    } else if (rawType.contains('NATIONWIDE') || rawType.contains('SAME_DAY') || rawType.contains('SAMEDAY')) {
+    } else if (rawType.contains('NATIONWIDE')) {
       title = json['title']?.toString() ?? 'Nationwide Delivery';
       subtitle = json['subtitle']?.toString() ?? 'Delivered across the country with shipping partners';
       badge = 'Nationwide';
@@ -772,11 +778,11 @@ class ShopDeliveryOption {
         ? json['speed'].toString().trim()
         : defaultSpeed;
 
-    final charge = parseDouble(json['delivery_charge'] ?? json['deliveryCharge'] ?? json['charge'] ?? 0.0);
+    final charge = parseDouble(json['delivery_charge'] ?? json['deliveryCharge'] ?? json['base_charge'] ?? json['charge'] ?? 0.0);
     final chargeKm = parseDouble(json['charge_per_km'] ?? json['chargePerKm'] ?? 0.0);
     final baseDist = parseDouble(json['base_distance'] ?? json['baseDistance'] ?? 0.0);
     final stepDist = parseDouble(json['extra_distance_step'] ?? json['extraDistanceStep'] ?? 1.0, 1.0);
-    final freeThresh = parseDouble(json['free_shipping_amount'] ?? json['free_threshold'] ?? json['freeThreshold'] ?? 0.0);
+    final freeThresh = parseDouble(json['free_shipping_amount'] ?? json['free_above'] ?? json['free_threshold'] ?? json['freeThreshold'] ?? 0.0);
     final minOrder = parseDouble(json['min_order_amount'] ?? json['minOrderAmount'] ?? 0.0);
     final radius = parseDouble(json['radius'] ?? 0.0);
     final model = (json['pricing_model'] ?? json['pricingModel'] ?? 'FLAT').toString().toUpperCase();

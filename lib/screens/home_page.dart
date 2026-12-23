@@ -1,3 +1,5 @@
+import '../models/api_cart_provider.dart';
+import '../services/delivery_eligibility_service.dart';
 import '../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -453,14 +455,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildStoreCardFromShop(Shop shop) {
+    final loc = context.watch<LocationProvider>();
+    final distance = const DeliveryEligibilityService().distanceTo(shop, loc.latitude, loc.longitude);
+    final cart = context.watch<ApiCartProvider>();
+    final label = const DeliveryEligibilityService().storeFee(shop, distance, cart.shopId == shop.id ? cart.subtotal : 0);
     return StoreCard(
+      deliveryLabel: label,
       key: ValueKey(shop.id),
       name: shop.name,
       imageUrl: (shop.logoUrl != null && shop.logoUrl!.isNotEmpty) ? shop.logoUrl! : (shop.bannerUrl ?? ''),
       shopId: shop.id,
       time: shop.hasDelivery ? 'Delivery' : 'Pickup',
-      distance: shop.distance != null
-          ? '${shop.distance!.toStringAsFixed(1)} km'
+      distance: distance != null ? DeliveryEligibilityService.formatDistance(distance)
           : (shop.displayAddress.isNotEmpty ? shop.displayAddress.split(',').first.trim() : shop.city),
       categories: shop.categories.isNotEmpty ? shop.categories : ['General'],
       isOpen: shop.isOpen,

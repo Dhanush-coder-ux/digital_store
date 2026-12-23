@@ -17,7 +17,6 @@ import '../core/widgets/empty_state.dart';
 // 11. Fixed sticky bottom checkout bar with prominent amber "Place Order" button.
 //
 
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -174,7 +173,8 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
   }
 
   void _applyProfileAndAddress(ProfileProvider profileProvider, AuthProvider authProvider, {bool overwrite = false}) {
-    final defaultAddr = profileProvider.defaultAddress;
+    final loc = context.read<LocationProvider>();
+    final defaultAddr = loc.selectedAddressModel ?? profileProvider.defaultAddress;
 
     setState(() {
       if (_selectedAddress == null || overwrite) {
@@ -192,7 +192,9 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
       }
 
       // Phone: populate from selected address or profile or auth mobile
-      final addrPhone = _selectedAddress?.phone ?? defaultAddr?.phone ?? '';
+      final addrPhone = _selectedAddress?.phone.trim().isNotEmpty == true
+          ? _selectedAddress!.phone
+          : profileProvider.defaultAddress?.phone ?? '';
       if ((_phoneController.text.isEmpty || overwrite) && addrPhone.isNotEmpty) {
         _phoneController.text = addrPhone;
       } else if (_phoneController.text.isEmpty && authProvider.mobile != null && authProvider.mobile!.isNotEmpty) {
@@ -257,47 +259,13 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     super.dispose();
   }
 
-  /// Calculates effective distance between customer and shop (in km)
   double? _getEffectiveDistance() {
-    if (widget.shop.distance != null && widget.shop.distance! > 0) {
-      return widget.shop.distance;
-    }
-
-    try {
-      final profileProvider = context.read<ProfileProvider>();
-      final locationProvider = context.read<LocationProvider>();
-      final activeAddress = _selectedAddress ?? profileProvider.defaultAddress;
-
-      final double? userLat = activeAddress?.latitude ?? locationProvider.latitude;
-      final double? userLng = activeAddress?.longitude ?? locationProvider.longitude;
-
-      final shopAddr = widget.shop.address;
-      if (shopAddr != null && userLat != null && userLng != null) {
-        final double? shopLat = double.tryParse(
-            shopAddr['latitude']?.toString() ?? shopAddr['lat']?.toString() ?? '');
-        final double? shopLng = double.tryParse(
-            shopAddr['longitude']?.toString() ?? shopAddr['lng']?.toString() ?? '');
-
-        if (shopLat != null && shopLng != null) {
-          return _calculateDistanceKm(userLat, userLng, shopLat, shopLng);
-        }
-      }
-    } catch (_) {}
-
-    return null;
-  }
-
-  double _calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
-    const double earthRadiusKm = 6371.0;
-    final dLat = (lat2 - lat1) * (math.pi / 180.0);
-    final dLon = (lon2 - lon1) * (math.pi / 180.0);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(lat1 * (math.pi / 180.0)) *
-            math.cos(lat2 * (math.pi / 180.0)) *
-            math.sin(dLon / 2) *
-            math.sin(dLon / 2);
-    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return earthRadiusKm * c;
+    final loc = context.read<LocationProvider>();
+    final address = _isManualAddress ? null :
+        _selectedAddress ?? context.read<ProfileProvider>().defaultAddress;
+    return _eligibilityService.distanceTo(widget.shop,
+      address == null || identical(address, loc.selectedAddressModel) ? loc.latitude : address.latitude,
+      address == null || identical(address, loc.selectedAddressModel) ? loc.longitude : address.longitude);
   }
 
   Future<void> _placeOrder({
@@ -308,7 +276,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     final profileProvider = context.read<ProfileProvider>();
     final auth = context.read<AuthProvider>();
     final locationProvider = context.read<LocationProvider>();
-    final activeAddress = _selectedAddress ?? profileProvider.defaultAddress;
+    final activeAddress = _isManualAddress ? null : _selectedAddress ?? profileProvider.defaultAddress;
 
     String name = _nameController.text.trim();
     if (name.isEmpty) {
@@ -399,17 +367,14 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
 
     // 2. Service radius check
     final distance = _getEffectiveDistance();
-    if (!selectedOption.isPickup && selectedOption.radius > 0 && distance != null && distance > selectedOption.radius) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Your delivery address is outside the service radius (${selectedOption.radius.toStringAsFixed(0)} km limit). Please choose Store Pickup or another address.',
-          ),
-          backgroundColor: _errorRed,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-        ),
-      );
+    final check = _eligibilityService.evaluateOptions(
+      options: [selectedOption], customerDistance: distance, subtotal: cart.subtotal,
+    ).firstOrNull;
+    if (check == null || !check.isEligible || check.calc?.fee != deliveryFee) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          check?.ineligibilityReason ?? 'Please check your delivery location and fee again')));
+      }
       return;
     }
 
@@ -427,7 +392,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     }
 
     final String? selectedAddressId = (!_isManualAddress)
-        ? (_selectedAddress?.addressId ?? profileProvider.defaultAddress?.addressId)
+        ? activeAddress?.addressId
         : null;
 
     Map<String, dynamic>? deliveryAddress;
@@ -441,10 +406,10 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
         'city': activeAddress.city,
         'pincode': activeAddress.pincode,
         'state': activeAddress.state,
-        if ((activeAddress.latitude ?? locationProvider.latitude) != null)
-          'latitude': activeAddress.latitude ?? locationProvider.latitude,
-        if ((activeAddress.longitude ?? locationProvider.longitude) != null)
-          'longitude': activeAddress.longitude ?? locationProvider.longitude,
+        if ((activeAddress.latitude) != null)
+          'latitude': activeAddress.latitude,
+        if ((activeAddress.longitude) != null)
+          'longitude': activeAddress.longitude,
       };
     } else if (_addressController.text.trim().isNotEmpty) {
       deliveryAddress = {
@@ -454,6 +419,13 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
       };
     }
 
+    final usePin = activeAddress == null || identical(activeAddress, locationProvider.selectedAddressModel);
+    final lat = usePin ? locationProvider.latitude : activeAddress.latitude;
+    final lng = usePin ? locationProvider.longitude : activeAddress.longitude;
+    if (deliveryAddress != null) {
+      deliveryAddress['latitude'] = lat;
+      deliveryAddress['longitude'] = lng;
+    }
     final success = await cart.placeOrder(
       shopId: widget.shop.id,
       customerName: name,
@@ -471,12 +443,8 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
       city: selectedOption.isPickup ? null : activeAddress?.city,
       pincode: selectedOption.isPickup ? null : activeAddress?.pincode,
       state: selectedOption.isPickup ? null : activeAddress?.state,
-      latitude: selectedOption.isPickup
-          ? null
-          : (activeAddress?.latitude ?? locationProvider.latitude),
-      longitude: selectedOption.isPickup
-          ? null
-          : (activeAddress?.longitude ?? locationProvider.longitude),
+      latitude: lat,
+      longitude: lng,
       deliveryFee: deliveryFee,
       deliveryOptionInfo: selectedOption.toPayload(deliveryFee),
     );
@@ -520,6 +488,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<LocationProvider>();
     return Consumer<ApiCartProvider>(
       builder: (context, cart, _) {
         final subtotal = cart.subtotal;
@@ -567,7 +536,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
           subtotal: subtotal,
           distance: distance,
         );
-        final deliveryFee = deliveryCalc.fee;
+        final deliveryFee = selectedResult.isEligible ? deliveryCalc.fee : 0.0;
         final total = subtotal + deliveryFee;
 
         return Scaffold(
@@ -770,6 +739,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
 
           // 7. Transparent Consolidated Pricing Summary
           _buildPriceSummary(
+            eligible: _eligibilityService.evaluateOptions(options: [selectedOption], customerDistance: distance, subtotal: cart.subtotal).any((r) => r.isEligible),
             subtotal: cart.subtotal,
             deliveryFee: deliveryFee,
             total: total,
@@ -1041,7 +1011,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     return _sectionCard(
       title: 'Delivery',
       icon: LucideIcons.truck,
-      trailing: distance != null && distance > 0
+      trailing: distance != null
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
@@ -1055,7 +1025,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                   const Icon(LucideIcons.mapPin, size: 11, color: _amberPrimary),
                   const SizedBox(width: 4),
                   Text(
-                    '~${distance.toStringAsFixed(1)} km',
+                    '${DeliveryEligibilityService.formatDistance(distance)}',
                     style: const TextStyle(
                       fontFamily: 'Outfit',
                       fontSize: 11,
@@ -1081,6 +1051,8 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                 ),
               ),
             )
+          else if (distance == null && eligible.isEmpty)
+            const Text('Choose a saved address with a map pin to check delivery.')
           else if (distance != null && deduplicated.isNotEmpty && eligible.isEmpty)
             // No eligible delivery option for this location
             Container(
@@ -1110,7 +1082,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'This store does not deliver to your address (${DeliveryEligibilityService.formatDistance(distance)} away). Please choose a different address or contact the store.',
+                          'This store does not deliver to your address (${DeliveryEligibilityService.formatDistance(distance)}). Please choose a different address or contact the store.',
                           style: const TextStyle(
                             fontFamily: 'Outfit',
                             fontSize: 11.5,
@@ -1589,9 +1561,9 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     final addresses = profileProvider.addresses;
     final activeAddress = _selectedAddress ?? profileProvider.defaultAddress;
 
-    final isOutsideRadius = selectedOption.radius > 0 &&
+    final isOutsideRadius = !selectedOption.isNationwide && selectedOption.radius > 0 &&
         distance != null &&
-        distance > selectedOption.radius;
+        distance > selectedOption.radius + 1e-9;
 
     return _sectionCard(
       title: 'Delivery Address',
@@ -1653,7 +1625,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                           ),
                         ),
                         child: Text(
-                          activeAddress.isDefault ? 'DEFAULT' : 'SAVED',
+                          activeAddress.addressId == null ? 'SELECTED LOCATION' : activeAddress.isDefault ? 'DEFAULT' : 'SAVED',
                           style: TextStyle(
                             fontFamily: 'Outfit',
                             fontSize: 9.5,
@@ -1723,7 +1695,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Address (~${distance.toStringAsFixed(1)} km) is outside the service area limit (${selectedOption.radius.toStringAsFixed(0)} km).',
+                        'Address (${DeliveryEligibilityService.formatDistance(distance)}) is outside the service area limit (${selectedOption.radius.toString()} km).',
                         style: const TextStyle(
                           fontFamily: 'Outfit',
                           fontSize: 11,
@@ -2183,6 +2155,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
   // ── 8. Consolidated Order Summary & Total ───────────────────────────
 
   Widget _buildPriceSummary({
+    required bool eligible,
     required double subtotal,
     required double deliveryFee,
     required double total,
@@ -2277,7 +2250,9 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                   color: _textSecondary,
                 ),
               ),
-              if (calc.isFree)
+              if (!eligible)
+                const Text('Unavailable')
+              else if (calc.isFree)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -2483,10 +2458,10 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
     final double minOrderDiff =
         isBelowMinOrder ? (selectedOption.minOrderAmount - cart.subtotal) : 0.0;
 
-    final bool isOutsideRadius = !selectedOption.isPickup &&
+    final bool isOutsideRadius = !selectedOption.isPickup && !selectedOption.isNationwide &&
         selectedOption.radius > 0 &&
         distance != null &&
-        distance > selectedOption.radius;
+        distance > selectedOption.radius + 1e-9;
 
     final eligibilityCheck = _eligibilityService.evaluateOptions(
       options: _deliveryOptions,
@@ -2495,7 +2470,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
       alreadyDeduplicated: true,
     );
     final hasAnyEligible = eligibilityCheck.any((r) => r.isEligible);
-    final bool noDeliveryAvailable = _deliveryOptions.isNotEmpty && !hasAnyEligible;
+    final bool noDeliveryAvailable = !hasAnyEligible;
 
     final bool isMissingAddress = !selectedOption.isPickup &&
         _selectedAddress == null &&
@@ -2503,7 +2478,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
 
     final bool isVacationMode = widget.shop.isVacationMode;
 
-    final bool canPlace = !isPlacing &&
+    final bool canPlace = !_isLoadingDeliveryOptions && !isPlacing &&
         !isVacationMode &&
         !isBelowMinOrder &&
         !isOutsideRadius &&
@@ -2651,7 +2626,7 @@ class _ApiCheckoutPageState extends State<ApiCheckoutPage> {
                               )
                             : (isOutsideRadius || noDeliveryAvailable)
                                 ? Text(
-                                    noDeliveryAvailable ? 'Delivery Not Available' : 'Outside Radius',
+                                    noDeliveryAvailable ? (distance == null ? 'Select a pinned location' : 'Delivery Not Available') : 'Outside Radius',
                                     style: const TextStyle(
                                       fontFamily: 'Outfit',
                                       fontSize: 12.5,

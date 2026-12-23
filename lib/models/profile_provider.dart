@@ -122,8 +122,8 @@ class ProfileProvider extends ChangeNotifier {
   // ── Address Management ──────────────────────────────────────────
 
   Future<bool> addAddress(String userId, AddressModel address) async {
-    if (_profile == null) return false;
-    if (_profile!.addresses.length >= 3) {
+    final existingAddresses = _profile?.addresses ?? <AddressModel>[];
+    if (existingAddresses.length >= 3) {
       _error = 'Maximum 3 saved locations allowed per user.';
       notifyListeners();
       return false;
@@ -132,18 +132,22 @@ class ProfileProvider extends ChangeNotifier {
 
     try {
       final baseList = address.isDefault
-          ? _profile!.addresses.map((a) => a.copyWith(isDefault: false)).toList()
-          : _profile!.addresses;
+          ? existingAddresses.map((a) => a.copyWith(isDefault: false)).toList()
+          : existingAddresses;
       final updatedAddresses = [...baseList, address];
-      await _service.updateProfile(
+      final res = await _service.updateProfile(
         userId,
         UpdateUserProfile(addresses: updatedAddresses),
       );
-      _profile = _profile!.copyWith(addresses: updatedAddresses);
+      if (_profile != null) {
+        _profile = _profile!.copyWith(addresses: updatedAddresses);
+      } else {
+        _profile = UserProfile.fromJson(res);
+      }
       notifyListeners();
       return true;
     } catch (e) {
-      _error = 'Failed to add address.';
+      _error = 'Failed to add address: $e';
       notifyListeners();
       return false;
     }

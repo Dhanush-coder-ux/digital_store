@@ -363,7 +363,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
   SliverToBoxAdapter _buildShopIdentitySection() {
     final hasBanner = widget.shop.bannerUrl != null && widget.shop.bannerUrl!.isNotEmpty;
     final hasLogo = widget.shop.logoUrl != null && widget.shop.logoUrl!.isNotEmpty;
-    final double? distance = widget.shop.distance;
+    final distance = _shopDistance(context, widget.shop);
 
     return SliverToBoxAdapter(
       child: Container(
@@ -577,7 +577,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                           );
                         },
                       ),
-                      if (distance != null && distance > 0) ...[
+                      if (distance != null) ...[
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -592,7 +592,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                               const Icon(LucideIcons.mapPin, size: 12, color: _textSecondary),
                               const SizedBox(width: 4),
                               Text(
-                                '${distance.toStringAsFixed(1)} km away',
+                                DeliveryEligibilityService.formatDistance(distance),
                                 style: const TextStyle(
                                   fontFamily: 'Outfit',
                                   fontSize: 12,
@@ -1151,13 +1151,18 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
       );
     }
 
-    final double? distance = widget.shop.distance;
+    final distance = _shopDistance(context, widget.shop);
+    final cart = context.watch<ApiCartProvider>();
 
     return ListView(
       shrinkWrap: true,
       children: [
         ...activeOptions.map((opt) {
-          final isFree = opt.deliveryCharge <= 0 || opt.isPickup;
+          final quote = const DeliveryEligibilityService().evaluateOptions(
+            options: [opt], customerDistance: distance, subtotal: cart.shopId == widget.shop.id ? cart.subtotal : 0, alreadyDeduplicated: true,
+          ).first;
+          final fee = quote.calc?.fee ?? 0;
+          final isFree = fee <= 0 || opt.isPickup;
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(12),
@@ -1199,7 +1204,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                             ),
                           ),
                           Text(
-                            isFree ? 'FREE' : '₹${opt.deliveryCharge.toStringAsFixed(0)}',
+                             !quote.isEligible ? (distance == null ? 'Pin required' : 'Out of range') : isFree ? 'FREE' : '₹${fee.toStringAsFixed(0)}',
                             style: TextStyle(
                               fontFamily: 'Outfit',
                               fontSize: 14,
@@ -1223,7 +1228,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                       if (opt.freeShippingAmount > 0) ...[
                         const SizedBox(height: 4),
                         Text(
-                          '• Free delivery on orders over ₹${opt.freeShippingAmount.toStringAsFixed(0)}',
+                          '• Free delivery from ₹${opt.freeShippingAmount.toStringAsFixed(0)}',
                           style: const TextStyle(fontFamily: 'Outfit', fontSize: 11.5, color: _successGreen, fontWeight: FontWeight.w600),
                         ),
                       ],
@@ -1234,7 +1239,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                           style: const TextStyle(fontFamily: 'Outfit', fontSize: 11.5, color: _textTertiary),
                         ),
                       ],
-                      if (distance != null && distance > 0 && opt.isDistanceTiered) ...[
+                      if (distance != null && opt.isDistanceTiered) ...[
                         const SizedBox(height: 2),
                         Text(
                           '• ${opt.calculate(subtotal: 0.0, distance: distance).description}',
@@ -1347,7 +1352,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
   }
 
   Widget _buildStoreInfoDetailView() {
-    final double? distance = widget.shop.distance;
+    final distance = _shopDistance(context, widget.shop);
     final addressText = widget.shop.displayAddress;
     final operatingHours = widget.shop.operatingHours;
     final gstNumber = widget.shop.businessInfos?['gst_infos']?['number']?.toString();
@@ -1436,7 +1441,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                           ),
                         ],
                       ),
-                      if (distance != null && distance > 0)
+                      if (distance != null)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
@@ -1445,7 +1450,7 @@ class _ApiShopDetailsPageState extends State<ApiShopDetailsPage> {
                             border: Border.all(color: _borderSubtle),
                           ),
                           child: Text(
-                            '${distance.toStringAsFixed(1)} km away',
+                            DeliveryEligibilityService.formatDistance(distance),
                             style: const TextStyle(
                               fontFamily: 'Outfit',
                               fontSize: 11.5,
@@ -3447,37 +3452,6 @@ class _SmartDeliveryInfoWidgetState extends State<_SmartDeliveryInfoWidget> {
   static const Color _successGreen = AppTheme.success;
   static const Color _errorRed = AppTheme.error;
 
-  double? _getEffectiveDistance(BuildContext context) {
-    // 1. Use shop.distance if provided by the API
-    if (widget.shop.distance != null && widget.shop.distance! > 0) {
-      return widget.shop.distance;
-    }
-
-    try {
-      final profileProvider = context.read<ProfileProvider>();
-      final locationProvider = context.read<LocationProvider>();
-      final activeAddress = profileProvider.defaultAddress;
-
-      final double? userLat = activeAddress?.latitude ?? locationProvider.latitude;
-      final double? userLng = activeAddress?.longitude ?? locationProvider.longitude;
-
-      final shopAddr = widget.shop.address;
-      if (shopAddr != null && userLat != null && userLng != null) {
-        final double? shopLat = double.tryParse(
-            shopAddr['latitude']?.toString() ?? shopAddr['lat']?.toString() ?? '');
-        final double? shopLng = double.tryParse(
-            shopAddr['longitude']?.toString() ?? shopAddr['lng']?.toString() ?? '');
-
-        if (shopLat != null && shopLng != null) {
-          return widget.eligibilityService.calculateDistanceKm(
-              userLat, userLng, shopLat, shopLng);
-        }
-      }
-    } catch (_) {}
-
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final options = widget.deliveryOptions.isNotEmpty
@@ -3486,7 +3460,7 @@ class _SmartDeliveryInfoWidgetState extends State<_SmartDeliveryInfoWidget> {
 
     if (options.isEmpty) return const SizedBox.shrink();
 
-    final distance = _getEffectiveDistance(context);
+    final distance = _shopDistance(context, widget.shop);
     final results = widget.eligibilityService.evaluateOptions(
       options: options,
       customerDistance: distance,
@@ -4347,4 +4321,9 @@ class _CartBadgeButton extends StatelessWidget {
       },
     );
   }
+}
+
+double? _shopDistance(BuildContext context, Shop shop) {
+  final loc = context.watch<LocationProvider>();
+  return const DeliveryEligibilityService().distanceTo(shop, loc.latitude, loc.longitude);
 }

@@ -421,7 +421,7 @@ class ApiOrder {
       }
     }
     if (total == 0) {
-      total = parseDouble(json['total_amount'] ?? json['total'] ?? 0);
+      total = parseDouble(json['grand_total'] ?? json['total_amount'] ?? json['total'] ?? 0);
     }
 
     final additionalInfos = json['additional_infos'] is Map<String, dynamic>
@@ -532,9 +532,13 @@ class ApiOrder {
         additionalInfos?['note']?.toString();
 
     final parsedItems = parseItems(json['items']);
-    final calcMap = json['calculation_infos'] is Map<String, dynamic>
-        ? json['calculation_infos'] as Map<String, dynamic>
-        : null;
+    final calcMap = json['delivery_fee'] != null
+        ? <String, dynamic>{
+            if (calcInfos is Map<String, dynamic>) ...calcInfos,
+            'delivery_fee': json['delivery_fee'],
+            'grand_total': total,
+          }
+        : calcInfos is Map<String, dynamic> ? calcInfos : null;
     final calcItems = calcMap?['items'] is List ? (calcMap!['items'] as List) : const [];
     final hydratedItems = parsedItems.asMap().entries.map((entry) {
       final idx = entry.key;

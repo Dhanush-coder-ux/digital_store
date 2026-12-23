@@ -10,6 +10,7 @@ class StoreCard extends StatefulWidget {
   final String shopId;
   final String time;
   final String distance;
+  final String deliveryLabel;
   final List<String> categories;
   final bool isOpen;
   final bool isVerified;
@@ -27,6 +28,7 @@ class StoreCard extends StatefulWidget {
     required this.shopId,
     required this.time,
     required this.distance,
+    required this.deliveryLabel,
     required this.categories,
     this.isOpen = true,
     this.isVerified = false,
@@ -206,7 +208,7 @@ class _StoreCardState extends State<StoreCard> with SingleTickerProviderStateMix
                           children: [
                             _buildInfoChip(context, LucideIcons.clock, widget.time),
                             _buildInfoChip(context, LucideIcons.mapPin, widget.distance),
-                            _buildFreeDeliveryChip(context),
+                            _buildDeliveryChip(context),
                           ],
                         ),
                       ],
@@ -349,7 +351,7 @@ class _StoreCardState extends State<StoreCard> with SingleTickerProviderStateMix
     );
   }
 
-  Widget _buildFreeDeliveryChip(BuildContext context) {
+  Widget _buildDeliveryChip(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTheme.sm,
@@ -365,7 +367,7 @@ class _StoreCardState extends State<StoreCard> with SingleTickerProviderStateMix
           Icon(LucideIcons.truck, size: 12, color: AppTheme.successGreen),
           const SizedBox(width: 4),
           Text(
-            'Free',
+            widget.deliveryLabel,
             style: TextStyle(
               fontFamily: 'Outfit',
               fontSize: 11,
